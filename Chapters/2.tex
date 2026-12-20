@@ -8,7 +8,7 @@
 \section{Overview}
 \label{SEC: Background Overview}
 
-Placeholder text for this section.
+This chapter sets out the model of a damped harmonic oscillator on which the later chapters build.
 
 \section{Theoretical framework}
 \label{SEC: Background Theoretical framework}
@@ -17,16 +17,17 @@ Placeholder text for this section.
 
 An equation is numbered by section and referred to with \verb|\equatref|, as in \equatref{EQ: Example}:
 \begin{align}
-    E = \hbar \omega
+    E_n = \hbar \omega \left( n + \tfrac{1}{2} \right)
     \label{EQ: Example}
 \end{align}
+where $n = 0, 1, 2, \ldots$ counts the quanta of motion.
 
 A figure goes in its own folder under \texttt{Figures/} and is referred to with \verb|\figref|, as in \figref{FIG: Example}.
 \verb|\figureorplaceholder| prints a framed placeholder until the file exists.
 \begin{figure}[t]
     \centering
     \figureorplaceholder[0.8\linewidth]{example/example_figure.pdf}
-    \caption[Short caption for the list of figures]{Full caption. Say what is plotted and what the reader should notice.}
+    \caption[Ring-down of a damped oscillator]{Ring-down of a damped oscillator. The amplitude (solid) decays inside the exponential envelope (dashed) at the damping rate $\gamma$.}
     \label{FIG: Example}
 \end{figure}
 
@@ -39,7 +40,7 @@ A table uses \texttt{booktabs} and is referred to with \verb|\tabref|, as in \ta
         \toprule
         Quantity & Value \\
         \midrule
-        Frequency & \qty{100}{\kilo\hertz} \\
+        Frequency & \qty{150}{\kilo\hertz} \\
         Mass & \qty{1}{\femto\gram} \\
         \bottomrule
     \end{tabular}
