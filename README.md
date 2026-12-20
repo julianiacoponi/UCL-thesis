@@ -25,9 +25,23 @@ You never need to type a git command. Everything below is clicking in Overleaf a
 | `bibliography.bib` | All references, in one file |
 | `.github/` | The automation. Leave it alone (and don't delete it in Overleaf) |
 
+**See an example first:** [pull request #1](../../pull/1) is a worked example (two commits of
+made-up supervisor corrections to Chapters 1 and 2) with the comment the automation posts. Copies of
+what it links to, which don't expire:
+[the latexdiff PDF](docs/example/latexdiff-example.pdf),
+[the latexdiff of just the latest commit](docs/example/latexdiff-example-latest-commit.pdf), and
+[the review slide show](docs/example/review-slides-example.html) (click **Download raw file**, then
+open it in your browser).
+
 ---
 
 ## One-time setup (about 15 minutes)
+
+> [!CAUTION]
+> **Three steps that break things if you skip them:**
+> 1. Copy the repository with **Use this template**, never **Fork**.
+> 2. In your copy: **Settings → Actions → General → tick "Allow GitHub Actions to create and approve pull requests" → Save.** Without this you get no pull request, so no diff and no slides.
+> 3. In Overleaf: **gear icon → Compiler → LuaLaTeX.** Without this nothing compiles ("WRONG COMPILER").
 
 ### 1. Accounts
 
@@ -106,6 +120,10 @@ changed (it becomes the commit message, e.g. "Chapter 3 methods first draft") an
 
 </details>
 
+> [!IMPORTANT]
+> The first push after each review round opens a new pull request, and GitHub holds its build until
+> you click **Approve workflows to run** on it. No report appears until you do.
+
 **What happens next, on GitHub** (in your repository → **Pull requests** tab):
 
 - The first push opens a pull request called *Review: changes since the last review*. It collects
@@ -139,12 +157,14 @@ PDF is attached to that release a few minutes later.
 
 ### Good habits
 
+> [!CAUTION]
+> Never delete or edit the `.github` folder, rename the `main` branch, or rename the chapter files
+> `Chapters/1.tex` ... `6.tex`: the automation and the word count depend on them.
+
 - **One sentence per line** in the `.tex` files. The latexdiff and the slides then mark changes
   sentence by sentence instead of whole paragraphs.
 - If Overleaf says there are changes on GitHub (e.g. someone edited a file on github.com), click
   **Pull GitHub changes into Overleaf** before pushing.
-- Don't rename the `main` branch, the chapter files (`Chapters/1.tex` ... `6.tex`, which the word
-  count looks for), or delete `.github/`.
 - While drafting a long thesis, if Overleaf's compile times out, uncomment the `\includeonly` line in
   `main.tex` and list only the chapters you are working on.
 
