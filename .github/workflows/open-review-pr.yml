@@ -9,9 +9,8 @@ name: open review PR
 # the first pull request shows everything written so far.
 #
 # Needs one setting, once: Settings > Actions > General > Workflow permissions > tick "Allow GitHub
-# Actions to create and approve pull requests". GitHub does not start workflows for a pull request
-# opened by a workflow, so the report of the push that opened it appears only from the next push
-# (or at once if you click "Close pull request" and then "Reopen pull request").
+# Actions to create and approve pull requests". GitHub holds the build of a pull request opened by a
+# workflow until someone clicks "Approve workflows to run" on it; later pushes build by themselves.
 
 on:
   push:
@@ -62,7 +61,7 @@ jobs:
 
           **What happens now.** Every time you push from Overleaf, GitHub compiles the thesis and posts (and then updates) a comment below with the build report, a link to the **latexdiff PDF** (deletions red, additions blue) and a link to the **review slide show**, one slide per change. It takes 5 to 15 minutes; the yellow dot beside the latest commit turns into a green tick when it is done.
 
-          **The first report.** GitHub does not run the build for a pull request that a workflow opened, so the report starts with your next push from Overleaf. To get it now instead: scroll to the bottom of this page, click **Close pull request**, then **Reopen pull request**.
+          **The first report.** GitHub holds the first build of a pull request that a workflow opened: click **Approve workflows to run** in the box above to start it. (If there is no such button, push again from Overleaf, or click **Close pull request** at the bottom of this page and then **Reopen pull request**.)
 
           **When you have finished a round of review** (e.g. after sending the PDF to your supervisor): click **Merge pull request**, then **Confirm merge**. That marks the current text as reviewed; the next push from Overleaf opens a fresh pull request, which shows only what changed after that.
           MD

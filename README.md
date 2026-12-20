@@ -46,16 +46,45 @@ You never need to type a git command. Everything below is clicking in Overleaf a
    public, and its pull requests point back at the original.)
 2. *Repository name*: e.g. `my-thesis`. Choose **Private** (recommended). Leave *Include all
    branches* unticked. Click **Create repository**.
+
+   <details><summary><b>Show me</b> (animation)</summary>
+
+   ![Copying the template on GitHub](docs/setup/1_template.gif)
+
+   </details>
+
 3. In **your new** repository: **Settings** (top bar) → **Actions** (left) → **General** → scroll to
    *Workflow permissions* → tick **Allow GitHub Actions to create and approve pull requests** →
    **Save**. This is the only setting you need to change.
 
+   <details><summary><b>Show me</b> (animation)</summary>
+
+   ![The one GitHub setting](docs/setup/2_setting.gif)
+
+   </details>
+
 ### 3. Open it in Overleaf
 
-1. On the Overleaf project list: **New Project** → **Import from GitHub** → find your new repository
-   → **Import to Overleaf**.
-2. In the project: **Menu** (top left) → *Settings*: **Compiler: LuaLaTeX**, **Main document:
-   `main.tex`**. (The thesis does not compile with the default pdfLaTeX.)
+1. On the Overleaf project list: **New project** → under *Import*, **GitHub repo** → find your new
+   repository → **Import to Overleaf**.
+
+   <details><summary><b>Show me</b> (animation)</summary>
+
+   ![Importing into Overleaf](docs/setup/3_overleaf.gif)
+
+   </details>
+
+2. In the project: the **gear icon** (bottom of the left bar) → **Compiler** → set **Compiler** to
+   **LuaLaTeX** and check **Main document** is `main.tex`. Until you do, the compile stops with
+   "WRONG COMPILER": the thesis does not compile with the default pdfLaTeX. (In the older Overleaf
+   editor the same settings are under **Menu**, top left.)
+
+   <details><summary><b>Show me</b> (animation)</summary>
+
+   ![Setting the compiler to LuaLaTeX](docs/setup/4_compiler.gif)
+
+   </details>
+
 3. Click **Recompile**. You should get a 22-page skeleton with placeholder text.
 4. In `main.tex`, find *Replacement fields* and put in your name, supervisors, title and department.
    In `Title/title.tex`, fill in the declaration form when you get to it.
@@ -67,9 +96,15 @@ You never need to type a git command. Everything below is clicking in Overleaf a
 **Write in Overleaf as usual.** Nothing reaches GitHub until you push.
 
 **When you want a diff or a review** (end of the day, after a chapter draft, before a supervisor
-meeting): in Overleaf, **Menu** → **GitHub** (in the newer editor: the *Integrations* icon in the
-left bar → **GitHub**) → **Push Overleaf changes to GitHub**. Write a short description of what you
-changed (it becomes the commit message, e.g. "Chapter 3 methods first draft").
+meeting): in Overleaf, the **Integrations** icon in the left bar → **GitHub** → **Push Overleaf
+changes to GitHub** (older editor: **Menu** → **GitHub**). Write a short description of what you
+changed (it becomes the commit message, e.g. "Chapter 3 methods first draft") and click **Sync**.
+
+<details><summary><b>Show me</b> (animation)</summary>
+
+![Pushing from Overleaf to GitHub](docs/setup/5_push.gif)
+
+</details>
 
 **What happens next, on GitHub** (in your repository → **Pull requests** tab):
 
@@ -84,9 +119,14 @@ changed (it becomes the commit message, e.g. "Chapter 3 methods first draft").
     browser. Press `?` for the keys: `A` accept, `R` reject, `V` revise (with a note), `N` note,
     `Enter` accept and go to the next slide. **Finish review** makes a summary you can paste as a
     comment on the pull request, which labels it *review: accepted* or *review: changes requested*.
-- *The very first push* opens the pull request but doesn't build it: GitHub doesn't start builds for
-  a pull request that the automation itself opened. Either push again later, or, to get it at once,
-  click **Close pull request** at the bottom of the pull request, then **Reopen pull request**.
+- *The first push of each round* opens the pull request, and GitHub holds its build until you click
+  **Approve workflows to run** near the top of the pull request. Later pushes build by themselves.
+
+<details><summary><b>Show me</b> (animation)</summary>
+
+![The review pull request, build report and merge](docs/setup/6_review.gif)
+
+</details>
 
 **When a round of review is finished** (e.g. you sent the PDF to your supervisor): on the pull
 request click **Merge pull request** → **Confirm merge**. This moves the bookmark called `reviewed`

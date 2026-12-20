@@ -5,11 +5,11 @@
 % with a message that says what to change.
 \RequirePackage{iftex}
 \ifPDFTeX
-  \errmessage{WRONG COMPILER: this thesis needs LuaLaTeX. In Overleaf: Menu (top left) > Compiler > LuaLaTeX, then Recompile}
+  \errmessage{WRONG COMPILER: this thesis needs LuaLaTeX. In Overleaf: Settings (gear icon, bottom left) > Compiler > LuaLaTeX, then Recompile}
   \csname @@end\endcsname
 \fi
 \ifXeTeX
-  \errmessage{WRONG COMPILER: this thesis needs LuaLaTeX, not XeLaTeX. In Overleaf: Menu (top left) > Compiler > LuaLaTeX, then Recompile}
+  \errmessage{WRONG COMPILER: this thesis needs LuaLaTeX, not XeLaTeX. In Overleaf: Settings (gear icon, bottom left) > Compiler > LuaLaTeX, then Recompile}
   \csname @@end\endcsname
 \fi
 
