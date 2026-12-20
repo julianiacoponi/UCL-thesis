@@ -1,0 +1,78 @@
+\begin{singlespace}
+    \begin{titlepage}
+        % Include the logo
+        \center{}
+        \includegraphics[width=12cm]{Title/logo.png}
+
+        % Include the thesis title
+        \rule{\linewidth}{0.5mm} \\[0.15cm]
+        {\huge \bfseries \begin{spacing}{0.85} \thesisTitle \end{spacing}}
+        \rule{\linewidth}{0.5mm} \\[1.5cm]
+
+        % Include the author information
+        \LARGE \textbf{\textsc{\authorName}}\\
+        \textsc{\Large University College London}\\
+        \textsc{\large \department}\\[1.5cm]
+
+        {\large Submitted to University College London (UCL) in partial fulfilment of the requirements for the award of the degree of Doctor of Philosophy.}\\[2cm]
+
+        % Include the supervisors and examiners
+        {\large Primary supervisor: \primarySupervisor}\\
+        {\large Secondary supervisor: \secondarySupervisor}\\
+        {\large Examining committee: \examiningCommittee}\\[1.5cm]
+        % The examiners are set by \examiningCommittee in main.tex (choose them with the supervisor before submission).
+
+        % Include the supplementary information
+        {\large Word count: \textbf{\wordCount}}\\
+        {\large Submission date: \textbf{\submissionDate}}
+    \end{titlepage}
+\end{singlespace}
+
+\newpage
+\clearpage
+\chapter*{Doctoral Candidate Thesis Declaration Form}
+\addcontentsline{toc}{chapter}{Doctoral Candidate Thesis Declaration Form}
+\thispagestyle{declaration}
+% UCL Doctoral Candidate Thesis Declaration Form (embedded after the title page). Part A follows the
+% wording of the UCL form; Part B follows its headings, with 'n/a' where a category does not apply.
+% See the UCL policy "Transparency on Authorship and Generative AI in Doctoral Research".
+
+\section*{Part A: General Declaration}
+\noindent I, \authorName, review and confirm all of the points below.
+% Tick a box with $\boxtimes$, leave it empty with $\square$.
+\begin{itemize}
+  \item[$\square$] This thesis is a presentation of original work.
+  \item[$\square$] This work has not previously been presented for a degree or other qualification at this University or elsewhere.
+  \item[$\square$] All input or assistance in the creation of the academic work other than from the supervisory team has been acknowledged in Part B below.
+  \item[$\square$] Any text or data in the thesis that has been presented for publication elsewhere is declared in Part B below.
+\end{itemize}
+
+\section*{Part B: Declaration of contribution from other sources}
+\noindent Contributions from other sources are declared under the headings below.
+
+\paragraph{Data sources, if not collected yourself.}
+Say who collected any data that you did not collect yourself, and where it was published; or write `n/a'.
+
+\paragraph{Software code and AI.}
+Say which software you wrote, which you used, and how (if at all) generative AI assisted; or write `n/a'.
+
+\paragraph{Publications.}
+Full references for the published work that shares material with this thesis are listed below.
+Each entry identifies the relevant thesis chapter and states my contribution.
+
+\begin{enumerate}
+  \item A.~Author, B.~Author and C.~Author, ``Title of the paper,'' \textit{Journal}, vol.~1, p.~1, 2026, \url{https://doi.org/10.0000/example}.
+
+  \textit{Thesis chapter:} Chapter~\ref{CHAPTER: Research 1}.
+  \textit{Contribution:} State your contribution, and those of the other authors.
+\end{enumerate}
+
+\vspace{1cm}
+\begin{flushright}
+    \IfFileExists{\signatureFile}
+      {\includegraphics[width=3cm,right]{\signatureFile}}
+      {\rule{5cm}{0.4pt}}\\
+    \authorName\\
+    London, United Kingdom\\
+    \submissionDate{}
+\end{flushright}

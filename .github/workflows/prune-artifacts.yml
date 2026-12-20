@@ -1,0 +1,29 @@
+name: prune artifacts
+
+# Keeps the repository under its Actions artifact-storage quota (1 GB on GitHub Pro): deletes
+# the artifacts of merged/closed pull requests and of superseded commits, keeping the newest
+# build of main and of every open pull request. Runs daily, and on demand from the Actions tab
+# (Run workflow).
+
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  pull-requests: read
+  contents: read
+
+jobs:
+  prune:
+    if: ${{ !github.event.repository.is_template }}   # nothing to prune in the template itself
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+      - name: Delete superseded artifacts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/prune_artifacts.py

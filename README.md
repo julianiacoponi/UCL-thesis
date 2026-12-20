@@ -1,0 +1,151 @@
+# UCL thesis template (Overleaf + GitHub)
+
+A blank UCL PhD thesis in LaTeX (A4, UCL margins, title page, declaration form, abstract and impact
+statement with their word limits, live word count) that you write in **Overleaf**, linked to a
+**GitHub** repository that, every time you push from Overleaf, automatically:
+
+- compiles the thesis and posts a **build report** (pages, word count, undefined references and
+  citations, overfull boxes, first error) as a comment;
+- makes a **latexdiff PDF** of the whole thesis: deletions red and struck through, additions blue
+  and underlined, against the last reviewed version and against your previous push;
+- makes a **review slide show**: one HTML page, one slide per changed passage or figure, where you
+  (or your supervisor, sitting next to you) accept, reject or annotate each change.
+
+You never need to type a git command. Everything below is clicking in Overleaf and GitHub.
+
+| Path | Content |
+|---|---|
+| `main.tex` | Preamble, your name, title, supervisors (top of the "Replacement fields" section), and the list of chapters |
+| `Title/title.tex` | Title page and the UCL Doctoral Candidate Thesis Declaration Form |
+| `Abstract/abstract.tex` | Abstract (300 words), impact statement (500 words), dedication, acknowledgements |
+| `Abstract/notation.tex`, `Abstract/acronym.tex` | Tables of notation; glossary entries |
+| `Chapters/1.tex` ... `6.tex` | Introduction, background, research chapters 1 to 3, conclusions |
+| `Appendices/A.tex`, `B.tex` | Appendices |
+| `Figures/`, `Scripts/` | Figures (one folder per chapter); optionally the code that makes them |
+| `bibliography.bib` | All references, in one file |
+| `.github/` | The automation. Leave it alone (and don't delete it in Overleaf) |
+
+---
+
+## One-time setup (about 15 minutes)
+
+### 1. Accounts
+
+1. **GitHub**: make an account at <https://github.com> (any email). Optional but useful: apply for
+   the free [GitHub Student Developer Pack](https://education.github.com/pack) with your UCL email,
+   which gives you more build minutes for private repositories.
+2. **Overleaf**: UCL pays for Overleaf premium (which you need for GitHub sync). Sign in through
+   <https://www.overleaf.com/edu/ucl> with your UCL single sign-on.
+3. **Link them**: in Overleaf, click your account (top right) → **Account Settings** → under
+   *Integrations*, **GitHub** → **Link** and allow access.
+
+### 2. Make your own copy of this repository
+
+1. On this repository's GitHub page, click the green **Use this template** button →
+   **Create a new repository**. (Use this, not *Fork*: a fork of a public repository has to stay
+   public, and its pull requests point back at the original.)
+2. *Repository name*: e.g. `my-thesis`. Choose **Private** (recommended). Leave *Include all
+   branches* unticked. Click **Create repository**.
+3. In **your new** repository: **Settings** (top bar) → **Actions** (left) → **General** → scroll to
+   *Workflow permissions* → tick **Allow GitHub Actions to create and approve pull requests** →
+   **Save**. This is the only setting you need to change.
+
+### 3. Open it in Overleaf
+
+1. On the Overleaf project list: **New Project** → **Import from GitHub** → find your new repository
+   → **Import to Overleaf**.
+2. In the project: **Menu** (top left) → *Settings*: **Compiler: LuaLaTeX**, **Main document:
+   `main.tex`**. (The thesis does not compile with the default pdfLaTeX.)
+3. Click **Recompile**. You should get a 22-page skeleton with placeholder text.
+4. In `main.tex`, find *Replacement fields* and put in your name, supervisors, title and department.
+   In `Title/title.tex`, fill in the declaration form when you get to it.
+
+---
+
+## Day to day
+
+**Write in Overleaf as usual.** Nothing reaches GitHub until you push.
+
+**When you want a diff or a review** (end of the day, after a chapter draft, before a supervisor
+meeting): in Overleaf, **Menu** → **GitHub** (in the newer editor: the *Integrations* icon in the
+left bar → **GitHub**) → **Push Overleaf changes to GitHub**. Write a short description of what you
+changed (it becomes the commit message, e.g. "Chapter 3 methods first draft").
+
+**What happens next, on GitHub** (in your repository → **Pull requests** tab):
+
+- The first push opens a pull request called *Review: changes since the last review*. It collects
+  everything pushed from Overleaf since the last review, and stays open across many pushes.
+- After each push, a build runs (a yellow dot beside the latest commit; a green tick when done,
+  after 5 to 15 minutes). The pull request then gets a comment, updated on every push, with:
+  - the build report, and the word count;
+  - **Download the latexdiff PDF**: the whole thesis with your changes marked, against the last
+    review and against your previous push;
+  - **Review the changes**: the slide show. Download it and open the `.html` file in your
+    browser. Press `?` for the keys: `A` accept, `R` reject, `V` revise (with a note), `N` note,
+    `Enter` accept and go to the next slide. **Finish review** makes a summary you can paste as a
+    comment on the pull request, which labels it *review: accepted* or *review: changes requested*.
+- *The very first push* opens the pull request but doesn't build it: GitHub doesn't start builds for
+  a pull request that the automation itself opened. Either push again later, or, to get it at once,
+  click **Close pull request** at the bottom of the pull request, then **Reopen pull request**.
+
+**When a round of review is finished** (e.g. you sent the PDF to your supervisor): on the pull
+request click **Merge pull request** → **Confirm merge**. This moves the bookmark called `reviewed`
+to the current text. Your next push from Overleaf opens a fresh pull request, so the next latexdiff
+only shows what changed after that point. (Merging changes nothing in Overleaf, and nothing to pull.)
+
+**Snapshot a version** (optional): on GitHub, **Releases** (right sidebar) → **Draft a new release**
+→ *Choose a tag*: type e.g. `v1-to-supervisor` and create it → **Publish release**. The compiled
+PDF is attached to that release a few minutes later.
+
+### Good habits
+
+- **One sentence per line** in the `.tex` files. The latexdiff and the slides then mark changes
+  sentence by sentence instead of whole paragraphs.
+- If Overleaf says there are changes on GitHub (e.g. someone edited a file on github.com), click
+  **Pull GitHub changes into Overleaf** before pushing.
+- Don't rename the `main` branch, the chapter files (`Chapters/1.tex` ... `6.tex`, which the word
+  count looks for), or delete `.github/`.
+- While drafting a long thesis, if Overleaf's compile times out, uncomment the `\includeonly` line in
+  `main.tex` and list only the chapters you are working on.
+
+### Limits worth knowing
+
+- Private repositories get a monthly allowance of free GitHub Actions minutes (more with the Student
+  Developer Pack); each push costs roughly 10 to 30 minutes of it as the thesis grows, since the thesis
+  is compiled several times. Public repositories have no limit. Your usage is under your GitHub
+  account → **Settings** → **Billing and licensing**.
+- Old build files (PDFs, slide shows) are deleted automatically after 7 days, and a daily clean-up
+  keeps only the newest of each pull request, so you stay under the storage allowance.
+
+### If something goes wrong
+
+- **No comment appears on the pull request**: in the repository, open the **Actions** tab. A red
+  cross on *build* means the thesis didn't compile on GitHub: click it → *pdf* → *Show the log if the
+  compile failed*. Usually it fails in Overleaf too.
+- **"Allow GitHub Actions to create pull requests" error** in the *open review PR* workflow: step 2.3
+  above was skipped.
+- **The latexdiff failed but the thesis built**: the comment says so, with the error. latexdiff
+  occasionally chokes on unusual LaTeX; the build report and slide show of the other view still work.
+
+How the slide show and its review summary work in detail: `.github/review/README.md`.
+
+---
+
+## Building outside Overleaf (optional)
+
+LuaLaTeX only (`fontspec`). Locally: `latexmk main.tex` (settings in `latexmkrc`, which also writes
+the live word count).
+
+## UCL requirements built in
+
+A4; binding-edge margin 40 mm, other margins at least 20 mm; 12 pt; abstract at most 300 words;
+impact statement at most 500 words; declaration after the title page. Check the current UCL Doctoral
+School guidance before submitting, as it changes from time to time.
+
+---
+
+## For the maintainer of this template
+
+The template repository itself needs **Settings** → **General** → tick **Template repository**.
+The workflows `open review PR` and `prune artifacts` skip themselves in a template repository, so
+pushes here don't create a `reviewed` branch or pull requests.

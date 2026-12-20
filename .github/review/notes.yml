@@ -1,0 +1,18 @@
+# Why each change was made: read by .github/scripts/diff_slides.py to sort the review slides into
+# reasons. Optional: with no entries, every slide is filed under "Other / unclassified", which is fine.
+# Cumulative: add entries with every commit, never rewrite old ones. Format: README.md in this folder.
+#
+# Example (remove the leading "# " from each line, and the [] after "entries:"):
+#
+# entries:
+#   - id: jan10-ch3-methods
+#     commit: "Jan 10 supervisor comments"      # start of the commit subject, or a sha
+#     reason: Supervisor requests
+#     subreason: Chapter 3 methods
+#     summary: >-
+#       The fitting procedure is now described step by step, as asked in the meeting of 9 January.
+#     match:
+#       - section: "3.2"
+#       - text: [least-squares fit, fitting window]
+
+entries: []

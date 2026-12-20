@@ -1,0 +1,52 @@
+% =================================================================================================
+% Chapter 2 -- Background and theory
+% Keep notes to yourself in comments like these: they are not printed, and the review slides ignore them.
+% =================================================================================================
+\chapter{Background and theory}
+\label{CHAPTER: Background}
+
+\section{Overview}
+\label{SEC: Background Overview}
+
+Placeholder text for this section.
+
+\section{Theoretical framework}
+\label{SEC: Background Theoretical framework}
+
+Placeholder text for this section.
+
+An equation is numbered by section and referred to with \verb|\equatref|, as in \equatref{EQ: Example}:
+\begin{align}
+    E = \hbar \omega
+    \label{EQ: Example}
+\end{align}
+
+A figure goes in its own folder under \texttt{Figures/} and is referred to with \verb|\figref|, as in \figref{FIG: Example}.
+\verb|\figureorplaceholder| prints a framed placeholder until the file exists.
+\begin{figure}[t]
+    \centering
+    \figureorplaceholder[0.8\linewidth]{example/example_figure.pdf}
+    \caption[Short caption for the list of figures]{Full caption. Say what is plotted and what the reader should notice.}
+    \label{FIG: Example}
+\end{figure}
+
+A table uses \texttt{booktabs} and is referred to with \verb|\tabref|, as in \tabref{TAB: Example}.
+\begin{table}[t]
+    \centering
+    \caption{An example table.}
+    \label{TAB: Example}
+    \begin{tabular}{@{}lr@{}}
+        \toprule
+        Quantity & Value \\
+        \midrule
+        Frequency & \qty{100}{\kilo\hertz} \\
+        Mass & \qty{1}{\femto\gram} \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\section{Methods}
+\label{SEC: Background Methods}
+
+Placeholder text for this section.
+

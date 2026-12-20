@@ -1,0 +1,473 @@
+name: build
+
+# Compiles the thesis on every pull request (with the latexdiff, the review slide show and the
+# build-report comment), uploads the PDF as a downloadable artifact, and attaches it to a GitHub
+# Release when a tag of the form v* is pushed (useful for snapshotting "what I sent my supervisor
+# on X"). Pushes to main build only through the review pull request (main -> reviewed) that
+# open-review-pr.yml keeps open, which saves Actions minutes; to build main on every push as well,
+# add "branches: [main]" under "push:".
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+# A new push to the same branch cancels an in-flight build of the old commit.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pdf:
+    runs-on: ubuntu-latest
+
+    # The full TeX Live image. It already contains every package main.tex pulls
+    # in (fontspec, biblatex/biber, glossaries-extra, tikz-feynman, algorithm2e,
+    # breqn, siunitx, emoji, bigints, ...), so there is no tlmgr step and no
+    # package-install flakiness. It is a large image; the pull dominates the
+    # runtime of a cold build.
+    container: texlive/texlive:latest
+
+    permissions:
+      contents: write   # needed only by the release step below
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install the fonts the document asks for
+        run: |
+          apt-get update
+          # poppler-utils provides pdftotext, for the PR text diff.
+          apt-get install -y --no-install-recommends \
+            fonts-liberation \
+            fonts-noto-color-emoji \
+            poppler-utils
+          fc-cache -f
+          # Rebuild luaotfload's font index so LuaLaTeX can resolve the fonts
+          # just installed by name.
+          luaotfload-tool --update --force
+          echo "--- fonts visible to LuaLaTeX ---"
+          fc-list : family | sort -u | grep -Ei 'liberation|noto color emoji|heros' || true
+
+      - name: Compile with LuaLaTeX
+        env:
+          max_print_line: 10000   # stop TeX wrapping log lines at 79 chars, so warnings stay greppable
+        run: |
+          latexmk -lualatex -interaction=nonstopmode -halt-on-error \
+                  -file-line-error main.tex
+
+      - name: Extract the PDF text (for the PR text diff)
+        continue-on-error: true
+        run: pdftotext -enc UTF-8 main.pdf main.txt
+
+      - name: Show the log if the compile failed
+        if: failure()
+        run: |
+          echo "::group::main.log"
+          cat main.log || true
+          echo "::endgroup::"
+
+      - name: Word count
+        if: always()
+        continue-on-error: true
+        run: |
+          {
+            echo '## Word count'
+            echo '```'
+            # texcount -inc cannot follow \include{./x.tex} (it looks for x.tex.tex),
+            # so list the source files explicitly: one line per file, then the total.
+            texcount -sum -brief -q main.tex Title/*.tex Abstract/abstract.tex \
+                     Chapters/*.tex Appendices/*.tex 2>/dev/null | tee wordcount.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the PDF
+        # A full artifact-storage quota must not mark a build that compiled as failed.
+        continue-on-error: true
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: thesis-pdf-${{ github.sha }}
+          path: main.pdf
+          if-no-files-found: error
+          # PR builds are superseded quickly; keep main and tag builds longer.
+          retention-days: ${{ github.event_name == 'pull_request' && 7 || 30 }}
+
+      - name: Upload the logs
+        # A full artifact-storage quota must not mark a build that compiled as failed.
+        continue-on-error: true
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: thesis-logs-${{ github.sha }}
+          # The .aux files give the review slide show (slides job) its figure numbers.
+          path: |
+            main.log
+            main.blg
+            main.txt
+            wordcount.txt
+            main.aux
+            Chapters/*.aux
+            Appendices/*.aux
+          if-no-files-found: warn
+          # PR builds are superseded quickly; keep main and tag builds longer.
+          retention-days: ${{ github.event_name == 'pull_request' && 7 || 30 }}
+
+      - name: Attach the PDF to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          files: main.pdf
+
+  # Pull requests only: a latexdiff of the whole thesis against the base branch
+  # (deletions red and struck through, additions blue and underlined), uploaded
+  # as a single unzipped PDF that the report comment links to, plus the text of
+  # the base branch's PDF for the sentence-level text diff in that comment.
+  # Runs alongside the pdf job. It compiles twice (base, then the latexdiff
+  # output), and every step is best-effort: a latexdiff that cannot cope with
+  # some construct only means the comment says so -- it never fails the PR.
+  diff:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    container: texlive/texlive:latest
+    permissions:
+      contents: read
+    outputs:
+      url: ${{ steps.upload.outputs.artifact-url }}
+      status: ${{ steps.build.outputs.status }}
+      pdf_name: ${{ steps.build.outputs.pdf_name }}   # = the artifact name (archive: false), for the slides job
+      base: ${{ steps.build.outputs.base }}
+    steps:
+      # A pull_request checkout is the PR merge commit; its first parent is the
+      # tip of the base branch, which is what the PR is compared with.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - name: Install fonts and pdftotext
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            fonts-liberation fonts-noto-color-emoji poppler-utils python3
+          fc-cache -f
+          luaotfload-tool --update --force
+
+      - name: Build the latexdiff PDF and the base text
+        id: build
+        shell: bash
+        env:
+          max_print_line: 10000
+        run: |
+          # The checkout belongs to another uid than the container's root.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          bash .github/scripts/pdf_diff.sh HEAD^1
+          echo "status=$(tr '\n' ' ' < diff-out/status)" >> "$GITHUB_OUTPUT"
+          echo "base=$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
+          sha=${{ github.event.pull_request.head.sha }}
+          if [ -f diff-out/thesis-diff.pdf ]; then
+            mv diff-out/thesis-diff.pdf "diff-out/thesis-diff-${sha::7}.pdf"
+            echo "pdf=diff-out/thesis-diff-${sha::7}.pdf" >> "$GITHUB_OUTPUT"
+            echo "pdf_name=thesis-diff-${sha::7}.pdf" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The base PDF and the labels of both builds, only for the slides job (crops of changed TikZ
+      # figures, figure numbers); kept for a day.
+      - name: Upload the base PDF and labels for the slide show
+        continue-on-error: true
+        if: steps.build.outputs.pdf != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: thesis-diff-base-${{ github.sha }}
+          path: |
+            diff-out/base.pdf
+            diff-out/base.aux
+            diff-out/main-diff.aux
+          if-no-files-found: warn
+          retention-days: 1
+
+      # archive: false uploads the bare PDF (no zip), so the link in the PR
+      # comment opens or downloads the PDF directly.
+      - name: Upload the latexdiff PDF
+        # A full artifact-storage quota must not mark a build that compiled as failed.
+        continue-on-error: true
+        id: upload
+        if: steps.build.outputs.pdf != ''
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.build.outputs.pdf }}
+          archive: false
+          # PR builds are superseded quickly; keep main and tag builds longer.
+          retention-days: ${{ github.event_name == 'pull_request' && 7 || 30 }}
+
+      - name: Upload the base text and logs
+        # A full artifact-storage quota must not mark a build that compiled as failed.
+        continue-on-error: true
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: thesis-diff-${{ github.sha }}
+          path: |
+            diff-out/base.txt
+            diff-out/status
+            diff-out/latexdiff.err
+            diff-out/main-diff.log
+            diff-out/main-diff.tex
+            diff-out/latexdiff-error.txt
+          if-no-files-found: warn
+          # PR builds are superseded quickly; keep main and tag builds longer.
+          retention-days: ${{ github.event_name == 'pull_request' && 7 || 30 }}
+
+  # Pull requests only: a second latexdiff, of the PR's latest commit against the commit before it, so that
+  # each push can be reviewed on its own as well as the whole PR against the base branch. Skipped (with a note
+  # in the report) when the PR has only one commit, i.e. when the head's parent is already on the base branch.
+  diff_prev:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    container: texlive/texlive:latest
+    permissions:
+      contents: read
+    outputs:
+      url: ${{ steps.upload.outputs.artifact-url }}
+      status: ${{ steps.build.outputs.status }}
+      prev: ${{ steps.prev.outputs.prev }}
+      pdf_name: ${{ steps.build.outputs.pdf_name }}   # = the artifact name (archive: false), for the slides job
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Find the previous commit of the PR
+        id: prev
+        shell: bash
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          base=origin/${{ github.event.pull_request.base.ref }}
+          if git rev-parse -q --verify HEAD^1 >/dev/null && ! git merge-base --is-ancestor HEAD^1 "$base"; then
+            echo "prev=$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
+          else
+            echo "prev=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install fonts and pdftotext
+        if: steps.prev.outputs.prev != ''
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            fonts-liberation fonts-noto-color-emoji poppler-utils python3
+          fc-cache -f
+          luaotfload-tool --update --force
+
+      - name: Build the latexdiff PDF against the previous commit
+        id: build
+        if: steps.prev.outputs.prev != ''
+        shell: bash
+        env:
+          max_print_line: 10000
+          OUT: diff-prev-out
+        run: |
+          prev=${{ steps.prev.outputs.prev }}
+          bash .github/scripts/pdf_diff.sh "$prev"
+          echo "status=$(tr '\n' ' ' < diff-prev-out/status)" >> "$GITHUB_OUTPUT"
+          sha=${{ github.event.pull_request.head.sha }}
+          if [ -f diff-prev-out/thesis-diff.pdf ]; then
+            name="thesis-diff-${prev::7}-to-${sha::7}.pdf"
+            mv diff-prev-out/thesis-diff.pdf "diff-prev-out/$name"
+            echo "pdf=diff-prev-out/$name" >> "$GITHUB_OUTPUT"
+            echo "pdf_name=$name" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload the previous commit's PDF and labels for the slide show
+        continue-on-error: true
+        if: steps.build.outputs.pdf != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: thesis-diff-prev-base-${{ github.sha }}
+          path: |
+            diff-prev-out/base.pdf
+            diff-prev-out/base.aux
+            diff-prev-out/main-diff.aux
+          if-no-files-found: warn
+          retention-days: 1
+
+      - name: Upload the latexdiff PDF against the previous commit
+        continue-on-error: true
+        id: upload
+        if: steps.build.outputs.pdf != ''
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.build.outputs.pdf }}
+          archive: false
+          retention-days: 7
+
+  # Pull requests only: one self-contained HTML review tool built from both latexdiff PDFs (vs the base
+  # branch, and the latest commit vs the previous one), with a toggle between the two views, before/after
+  # slides for changed figure files, the reasons from .github/review/notes.yml, and accept/reject/note
+  # controls whose summary the author pastes as a PR comment (see .github/review/README.md). Plain runner:
+  # it only needs Python, PyMuPDF and the full git history (for the figure files of both revisions).
+  slides:
+    needs: [pdf, diff, diff_prev]
+    if: >-
+      always() && github.event_name == 'pull_request' &&
+      (needs.diff.outputs.pdf_name != '' || needs.diff_prev.outputs.pdf_name != '')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read         # download the artifacts of the other jobs
+    outputs:
+      url: ${{ steps.upload.outputs.artifact-url }}
+      counts: ${{ steps.build.outputs.counts }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install PyMuPDF and PyYAML
+        run: pip install -q pymupdf pyyaml
+
+      # The diff PDFs were uploaded unzipped (archive: false), so each artifact is named after its file.
+      - name: Download the latexdiff PDF vs the base branch
+        if: needs.diff.outputs.pdf_name != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.diff.outputs.pdf_name }}
+          path: in/main
+
+      - name: Download the latexdiff PDF vs the previous commit
+        if: needs.diff_prev.outputs.pdf_name != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.diff_prev.outputs.pdf_name }}
+          path: in/prev
+
+      - name: Download the base PDF and labels (vs the base branch)
+        if: needs.diff.outputs.pdf_name != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: thesis-diff-base-${{ github.sha }}
+          path: in/main-base
+
+      - name: Download the previous commit's PDF and labels
+        if: needs.diff_prev.outputs.pdf_name != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: thesis-diff-prev-base-${{ github.sha }}
+          path: in/prev-base
+
+      - name: Download the labels of the PR build
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: thesis-logs-${{ github.sha }}
+          path: in/head
+
+      - name: Build the review slide show
+        id: build
+        shell: bash
+        env:
+          SHA: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BASE: ${{ needs.diff.outputs.base }}
+          PREV: ${{ needs.diff_prev.outputs.prev }}
+          MAIN_URL: ${{ needs.diff.outputs.url }}
+          PREV_URL: ${{ needs.diff_prev.outputs.url }}
+        run: |
+          views=()
+          # A PR with one commit has no previous-commit view, so in/prev is absent: under
+          # pipefail a failing find would end the step silently, hence the || true.
+          main_pdf=$(find in/main -name '*.pdf' 2>/dev/null | head -n 1 || true)
+          prev_pdf=$(find in/prev -name '*.pdf' 2>/dev/null | head -n 1 || true)
+          if [ -n "$main_pdf" ]; then
+            views+=(--view "id=main,prefix=M,label=vs $BASE_REF,pdf=$main_pdf,base=$BASE,head=$SHA,aux=in/main-base/main-diff.aux,base_pdf=in/main-base/base.pdf,base_aux=in/main-base/base.aux,pdf_url=$MAIN_URL")
+          fi
+          if [ -n "$prev_pdf" ]; then
+            views+=(--view "id=prev,prefix=P,label=vs previous commit,pdf=$prev_pdf,base=$PREV,head=$SHA,aux=in/prev-base/main-diff.aux,base_pdf=in/prev-base/base.pdf,base_aux=in/prev-base/base.aux,pdf_url=$PREV_URL")
+          fi
+          out="review-${SHA::7}.html"
+          python3 .github/scripts/diff_slides.py --out "$out" --repo . --pr "$PR" --sha "$SHA" \
+            --title "Thesis changes · PR #$PR at ${SHA::7}" --aux in/head --stats stats.txt "${views[@]}"
+          echo "html=$out" >> "$GITHUB_OUTPUT"
+          echo "counts=$(cat stats.txt)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the review slide show
+        id: upload
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.build.outputs.html }}
+          archive: false
+          retention-days: 7
+
+  # Posts one comment per pull request summarising the build (undefined
+  # citations/references, missing glyphs, overfull boxes, biber warnings, the
+  # first error, page and word counts, a link to the latexdiff PDF and a text
+  # diff against the base branch) and edits that same comment on every
+  # later push. Runs on a plain runner, outside the TeX container, so it only
+  # needs Python and the gh CLI that the runner image already provides.
+  report:
+    needs: [pdf, diff, diff_prev, slides]
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read        # sparse checkout of .github/scripts
+      actions: read         # download the logs artifacts from the pdf and diff jobs
+      pull-requests: write  # post / edit the report comment
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: thesis-logs-${{ github.sha }}
+
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: thesis-diff-${{ github.sha }}
+          path: diff-out
+
+      - name: Post or update the build-report comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          RESULT: ${{ needs.pdf.result }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          DIFF_RESULT: ${{ needs.diff.result }}
+          DIFF_URL: ${{ needs.diff.outputs.url }}
+          DIFF_STATUS: ${{ needs.diff.outputs.status }}
+          PREV_RESULT: ${{ needs.diff_prev.result }}
+          PREV_URL: ${{ needs.diff_prev.outputs.url }}
+          PREV_STATUS: ${{ needs.diff_prev.outputs.status }}
+          PREV_SHA: ${{ needs.diff_prev.outputs.prev }}
+          SLIDES_URL: ${{ needs.slides.outputs.url }}
+          SLIDES_COUNTS: ${{ needs.slides.outputs.counts }}
+          SLIDES_RESULT: ${{ needs.slides.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+                 --jq '.[] | select(.body | startswith("<!-- latex-build-report -->")) | .id' | head -n 1)
+          # The earlier comment carries the history of slide shows, which the new one extends.
+          if [ -n "$id" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/comments/$id" --jq .body > previous-comment.md || true
+          fi
+          PREVIOUS_COMMENT=previous-comment.md python3 .github/scripts/latex_report.py > report.md
+          cat report.md
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@report.md > /dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@report.md > /dev/null
+          fi

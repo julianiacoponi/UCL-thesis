@@ -1,0 +1,20 @@
+# Normalise line endings so Overleaf, macOS, Windows and CI agree.
+* text=auto eol=lf
+
+*.tex  text diff=tex
+*.bib  text
+*.cls  text
+*.sty  text
+*.bst  text
+
+# Binary assets: never diff or merge these as text.
+*.pdf  binary
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.eps  binary
+*.ttf  binary
+*.otf  binary
+
+# Keep GitHub's language stats about the thesis, not the CI yaml.
+*.tex linguist-detectable=true

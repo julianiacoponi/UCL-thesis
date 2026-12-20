@@ -1,0 +1,578 @@
+% !TeX program = lualatex
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%% Document packages
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Defines a specific font class to use. Fixes bf sc T1 class issue
+\RequirePackage{fix-cm}
+
+% Defines the type of document to compile
+\documentclass[a4paper, 12pt, twoside]{report}
+
+% Controls the geometry of the page layout
+% UCL: binding-edge margin >= 40 mm, other margins >= 20 mm. inner 4 cm + outer 3 cm keeps
+% \textwidth at 14 cm (5.51 in): make figures 14 cm wide (or less) so their fonts are not rescaled.
+\usepackage[top=2cm,bottom=2cm,inner=4cm,outer=3cm]{geometry}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%% Fancy page setup
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Has a macro that defines the total number of pages
+\usepackage{lastpage}
+
+% Controls the setup of the page
+\usepackage{fancyhdr}
+
+% Defines the usual page setup
+\pagestyle{fancy}
+
+% Sets the header height to contain the header text
+\setlength{\headheight}{15pt}
+
+% Overwrites the default header so it's not fully capital
+\fancyhead[L]{\nouppercase{\rightmark}}
+
+% Overwrites the default header so it's not fully capital
+\fancyhead[R]{\nouppercase{\leftmark}}
+
+% Set the center of the footer to be empty
+\fancyfoot[C]{}
+
+% Page number counter
+\fancyfoot[LE,RO]{\thepage\ of\ \pageref{LastPage}}
+
+% Sets the default header underline thickness
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Sets the default footer overline thickness
+\renewcommand{\footrulewidth}{0.4pt}
+
+% Changes fancyheader[R] to "<Chapter Number>. <Chapter Title>" from "CHAPTER <Chapter Number>. <CHAPTER TITLE>". This saves space and looks nicer
+\renewcommand{\chaptermark}[1]{\markboth{\thechapter.\ #1}{}}
+
+% Changes fancyheader[L] to "<Section Number>. <Section Title>" from "<Section Number>. <SECTION TITLE>". This saves space and looks nicer
+\renewcommand{\sectionmark}[1]{\markright{\thesection.\ #1}}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% Note to the user
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% In order to get a single sided document, you need to remove the `twoside` option from the documentclass command, and the [options] in line 14 need to be changed from [LE,RO] to [R].
+
+% Whenever a new .tex file or chapter or page is included, the report class defaults to a plain page style.
+% This changes the plain page style using fancyhdr to the style "fancy" defined above. Changes can be made in the second parameter.
+
+\fancypagestyle{plain}{\fancyhead{}\fancyhead[R]{\nouppercase{\leftmark}}}
+
+% Define adjustments for the declaration page(s)
+\fancypagestyle{declaration}{\fancyhead{}\fancyhead[R]{Declaration}}
+
+% Define adjustments for the abstract page(s)
+\fancypagestyle{abstract}{\fancyhead{}\fancyhead[R]{Abstract}}
+
+% Define adjustments for the impact statement page(s)
+\fancypagestyle{is}{\fancyhead{}\fancyhead[R]{Impact Statement}}
+
+% Define adjustments for the dedication page(s)
+\fancypagestyle{dedication}{\fancyhead{}\fancyhead[R]{Dedication}}
+
+% Define adjustments for the acknowledgements page(s)
+\fancypagestyle{acknowledgements}{\fancyhead{}\fancyhead[R]{Acknowledgements}}
+
+% Define adjustments for the glossary page(s)
+\fancypagestyle{glossary}{\fancyhead{}\fancyhead[R]{Table of Notation}}
+
+% Define adjustments for the table of contents page(s)
+\fancypagestyle{toc}{\fancyhead{}\fancyhead[R]{Contents}}
+
+% Define adjustments for the list of figures page(s)
+\fancypagestyle{lof}{\fancyhead{}\fancyhead[R]{List of Figures}}
+
+% Define adjustments for the list of algorithms page(s)
+\fancypagestyle{loa}{\fancyhead{}\fancyhead[R]{List of Algorithms}}
+
+% Define adjustments for the list of tables page(s)
+\fancypagestyle{lot}{\fancyhead{}\fancyhead[R]{List of Tables}}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%% Text packages
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Selects the language rules
+\usepackage[english]{babel}
+
+% Translates input encodings into LaTeX script. This doesn't work with LuaLaTeX which is my compiler of choice. This may be required for pdfLaTeX, which is Overleaf's default
+%\usepackage[utf8]{inputenc}
+
+% Selects font encoding
+\usepackage[T1]{fontenc}
+
+% Supports companion fonts
+\usepackage{textcomp}
+
+% Arranges PDF landscapely
+\usepackage{pdflscape}
+
+% Deals with pdflscape package issues.
+\usepackage{afterpage}
+\usepackage{dpfloat} % facing-page figure pairs (leftfullpage / fullpage)
+
+% Deals with unit formatting.
+\usepackage{siunitx}
+
+% Fixes the bf sc T1 class issue.
+\usepackage{lmodern}
+
+% Fixes the bf sc T1 class issue
+\DeclareFontShape{T1}{lmr}{b}{sc}{<->ssub*cmr/bx/sc}{}
+
+% Fixes the bf sc T1 class issue
+\DeclareFontShape{T1}{lmr}{bx}{sc}{<->ssub*cmr/bx/sc}{}
+
+% Sets the font to Helvetica
+% \usepackage{helvet} \renewcommand{\familydefault}{\sfdefault}
+
+% Sets the font to Arial.
+% Arial is a proprietary font: it is present on Overleaf and on most Windows/macOS
+% machines, but not in a TeX Live container, so an unguarded \setmainfont{Arial}
+% makes the GitHub Actions build fail. The guard below keeps Arial wherever it
+% exists and silently falls back to a metric-compatible substitute elsewhere
+% (Liberation Sans is metrically identical to Arial; TeX Gyre Heros is a
+% Helvetica clone and ships with every TeX Live).
+\usepackage{fontspec}
+\IfFontExistsTF{Arial}
+  {\setmainfont{Arial}}
+  {\IfFontExistsTF{Liberation Sans}
+    {\setmainfont{Liberation Sans}}
+    {\setmainfont{TeX Gyre Heros}}}
+
+% Customizes line spacing
+\usepackage{setspace}
+
+% Use one and a half spacing
+%\onehalfspacing{}
+
+% Use double spacing
+%\doublespacing{}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% Note to the user
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% The UCL guidelines suggest that ("should") the lines should be 1.5x or 2x spaced. Uncomment (remove the corresponding "%" before the line) to use (line 48 for 1.5x spacing, 49 for 2x spacing).
+
+% The UCL guidelines enforce that ("must be") margins at the binding edge must be not be less than 40 mm (1.5 inches) and other margins not less than 20 mm (.75 inches). In this document, both left and right margins are set to 40mm, and top and bottom to 20mm. If the user wants just the binding edge to be 40mm, and the other to be 20mm (or more), they should change the "right" parameter of the geometry package options (line 4).
+
+% The UCL guidelines suggest that ("recommend") the minimum font size is 12. This can be changed in the \documentclass [options] selection (line 3). In this document, the default to 12pt.
+
+% The UCL guidelines suggest that ("recommend") the font is either Arial or Helvettica. I have included ways of using those fonts in the document above, uncomment to use. (line 45 for Helvettica, 46 for Arial).
+
+% The Arial font does not ship by default with Linux distros. In order to get this font on Linux (if compiling locally, Overleaf should have this as default), use the following commands:
+% wget http://www.itzgeek.com/msttcore-fonts-2.0-3.noarch.rpm
+% rpm -Uvh msttcore-fonts-2.0-3.noarch.rpm
+% The last command will likely need to be run as admin (using sudo). The -Uvh option updates the package if available, installs otherwise.
+
+% The margins have been set using the geometry package options. I have selected the margins to be as narrow as possible to comply with the guidelines, but this can be changed.
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%% Bibliography packages
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Controls the bibliography style and sorting
+\usepackage[style=numeric,sorting=none,url=true,arxiv=abs,nohashothers=false]{biblatex}
+
+% Imports the bibliography
+\addbibresource{bibliography.bib}
+
+% Let biblatex break long DOIs and URLs at digits and letters, so they do not run
+% into the margin (they were the overfull boxes at \printbibliography).
+\setcounter{biburlnumpenalty}{9000}
+\setcounter{biburllcpenalty}{7000}
+\setcounter{biburlucpenalty}{8000}
+
+% Typeset the bibliography with \sloppy (long titles and DOIs otherwise overrun the
+% margin), and allow a little extra interword stretch everywhere before TeX
+% gives up and reports an overfull line.
+\appto{\bibsetup}{\sloppy}
+\setlength{\emergencystretch}{2em}
+
+% Widen the page-number box in the table of contents and list of figures. The
+% report class reserves 1.55em, which is too narrow for three-digit page numbers
+% (overfull by 1.4pt on every contents line past page 100).
+\makeatletter
+\renewcommand{\@pnumwidth}{2em}
+\renewcommand{\@tocrmarg}{3em}
+\makeatother
+
+% Hyperlinks in citation URLs, and hides their colour in the pdf
+\usepackage[hidelinks]{hyperref}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%% Custom referencing commands
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Creates a reference to a section as Sec. []
+\newcommand{\secref}[1]{Sec.\ \ref{#1}}
+
+% Creates a reference to a section as Eq. []
+\newcommand{\equatref}[1]{Eq.\ \eqref{#1}}
+
+% Creates a reference to a section as Table []
+\newcommand{\tabref}[1]{Table\ \ref{#1}}
+\newcommand{\figref}[1]{Fig.\ \ref{#1}}
+
+% \figureorplaceholder[width]{file} includes Figures/<file> if it exists and otherwise typesets a
+% framed placeholder, so a chapter compiles before its figure has been made.
+\newcommand{\figureorplaceholder}[2][\linewidth]{%
+  \IfFileExists{Figures/#2}%
+    {\includegraphics[width=#1]{#2}}%
+    {\fbox{\parbox[c][5cm][c]{0.9\linewidth}{\centering Figure \texttt{\detokenize{#2}}\\(to be made)}}}%
+}
+
+%%% Math packages
+% Defines tools required for math mode
+\usepackage{amsmath, amssymb}
+
+% Defines extended font set for math mode
+\usepackage{amsfonts}
+
+% Makes math symbols bold in math mode
+%\usepackage{bm}
+
+% Allows for mathcal typesetting
+\usepackage{eucal}
+
+% breqn (automatic equation breaking via dmath) is not loaded: no dmath is used, it makes every
+% math character a macro (slow; it timed out the Overleaf build of the previous draft) and makes
+% _ and ^ active in math. Use amsmath's multline/split for a long display instead.
+\numberwithin{equation}{section}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%% Image packages
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Enhanced graphics support
+\usepackage{graphicx}
+\newcommand{\heart}{\ensuremath\heartsuit}
+
+% Improves figure and table positioning
+\usepackage{float}
+
+% Custom captions (orientations mainly)
+\usepackage{caption}
+
+% Advanced inline and display quotations
+\usepackage{csquotes}
+
+% Applies for subfigures
+\usepackage{subcaption}
+
+% Allows figures to be rotated
+\usepackage{rotating}
+
+\usepackage[export]{adjustbox}
+
+\usepackage{xcolor}   % also loaded later by TikZ (todonotes)
+% A pale blue box for statements of standard theorems (\begin{theorembox} ... \end{theorembox})
+\usepackage{tcolorbox}
+\definecolor{FigureBlue}{HTML}{0072B2}
+\newtcolorbox{theorembox}{colback=FigureBlue!5, colframe=FigureBlue!30, boxrule=0.4pt, arc=1.5pt,
+  left=6pt, right=6pt, top=4pt, bottom=4pt, before skip=8pt plus 2pt, after={\par\vspace{8pt plus 2pt}\noindent\ignorespacesafterend}}
+
+% A separator between the text and a float placed at the top or bottom of a text page, halfway across
+% the gap; floats on a float page of their own ([p]) get none. It is a thin grey rule, full width, that
+% fades out towards both margins and is broken in the middle by a small grey diamond. It has zero
+% height, so its net vertical size is zero. Drawn with TikZ (loaded by todonotes, below), which is
+% available by the time the first page is shipped out.
+\makeatletter
+\newcommand{\floatseprule}{%
+  \hbox to\columnwidth{\smash{\begin{tikzpicture}[baseline=0pt, x=\columnwidth]
+    \shade[left color=white, right color=black!35] (0, -0.25pt) rectangle (0.485, 0.25pt);
+    \shade[left color=black!35, right color=white] (0.515, -0.25pt) rectangle (1, 0.25pt);
+    \fill[black!40] (0.5, 0) +(-2.4pt, 0) -- +(0, 2.4pt) -- +(2.4pt, 0) -- +(0, -2.4pt) -- cycle;
+  \end{tikzpicture}}\hss}}
+% Space between the text and a top or bottom float: about three times LaTeX's 12 pt default
+% (20pt plus 2pt minus 4pt), so that the separator has room on both sides.
+\setlength{\textfloatsep}{38pt plus 3pt minus 6pt}
+\providecommand{\topfigrule}{}\providecommand{\botfigrule}{}
+\renewcommand{\topfigrule}{%
+  \kern\dimexpr0.5\textfloatsep\relax\nointerlineskip\floatseprule\nointerlineskip
+  \kern-\dimexpr0.5\textfloatsep\relax}
+\renewcommand{\botfigrule}{%
+  \kern-\dimexpr0.5\textfloatsep\relax\nointerlineskip\floatseprule\nointerlineskip
+  \kern\dimexpr0.5\textfloatsep\relax}
+\makeatother
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%% Image listing directory
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Sets the directory of the images so document structure is tidier
+\graphicspath{{Figures/}}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%% Feynman diagram package
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% tikz-feynman is not loaded (no Feynman diagram in the thesis; it pulls in TikZ and LuaTeX
+% graphdrawing on every compile). Restore if one is added:
+% \usepackage[compat=1.1.0]{tikz-feynman}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%% Text packages
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Allows multiple columns to be used
+\usepackage{multicol}
+
+% Provides generic commands for both text and math modes, like celsius, degree etc
+\usepackage{gensymb}
+
+% Provides source code in LaTeX, which is not processed
+\usepackage{listings}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%% Algorithm packages
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Imports a framework for defining algorithms
+\usepackage[ruled,vlined]{algorithm2e}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%% Table packages
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Combines longtable (multi-page tables with varying geometric properties) into tabularx environments
+\usepackage{ltablex}
+
+% Allows splitting a single cell over many rows using \makecell
+\usepackage{makecell}
+
+% Allows multiple rows to be combined in a table
+\usepackage{multirow}
+
+% Allows multiple columns to be combined in a table
+%\usepackage{multicolumn}
+
+% Creates tables that can use the alignment as is needed
+\usepackage{tabularx}
+
+% Creates better quality tables
+\usepackage{booktabs}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%% Acronym package
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Allows for glossaries and acronyms. Note that in other languages, this is called (e.g.) glossaries-polish
+\usepackage[nonumberlist, postdot, nogroupskip, toc]{glossaries-extra}
+
+% Allows for the chosen style of glossary
+\usepackage{glossary-longbooktabs}
+
+% Creates a glossary
+\makenoidxglossaries{}
+
+% Imports glossary entries from an external file
+\loadglsentries{./Abstract/acronym.tex}
+
+% Sets a style of glossary. More styles can be found in the glossaries-extra manual
+\setglossarystyle{long-booktabs}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%% Document development
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% used to annotate the documents and make notes about what needs doing and what doesn't
+\usepackage[colorinlistoftodos]{todonotes}
+% todonotes loads TikZ; arrows.meta provides the Stealth arrow tips used in TikZ figures.
+\usetikzlibrary{arrows.meta}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%% Extras
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Emoji support: https://www.overleaf.com/learn/latex/Questions/Inserting_emojis_in_LaTeX_documents_on_Overleaf#Colour_emojis
+% The emoji package loads the "Noto Color Emoji" font at \usepackage time and
+% raises a fatal fontspec error if it is absent, so it is loaded conditionally;
+% the CI container installs that font, and anywhere it is missing \emoji{x}
+% degrades to the literal text [x] rather than killing the build.
+\IfFontExistsTF{Noto Color Emoji}
+  {\usepackage{emoji}}
+  {\newcommand{\emoji}[1]{\texttt{[#1]}}}
+
+% Allows for \cancel
+\usepackage{cancel}
+
+% Allows for \doubleunderline matrix / tensor notation
+% https://tex.stackexchange.com/questions/249616/tex-question-about-double-underlining-in-math-mode
+\def\doubleunderline#1{\underline{\underline{#1}}}
+
+\usepackage{array}
+
+% Enables finding the width of the text in inches
+% https://tex.stackexchange.com/questions/39383/determine-text-width#39385
+\usepackage{printlen}
+\usepackage{layouts}
+
+% Allows for bigger integral signs
+% https://tex.stackexchange.com/questions/39181/big-integral-sign
+\usepackage{relsize}
+\usepackage{bigints}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%% Replacement fields
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Note - make sure that you use the space command `\ ` between each word here. newcommand treats spaces in the definitions as terminations.
+
+% Replace the \textbf command and its contents with your name.
+\newcommand{\authorName}{\textbf{Your\ Full\ Name}}
+
+% Replace the \textbf command and its contents with the name of your primary supervisor.
+\newcommand{\primarySupervisor}{\textbf{Prof.\ Primary\ Supervisor}}
+
+% Replace the \textbf command and its contents with the name of your secondary supervisor.
+\newcommand{\secondarySupervisor}{\textbf{Dr.\ Secondary\ Supervisor}}
+
+% Replace the \textbf command and its contents with the name of the examining comittee.
+\newcommand{\examiningCommittee}{To be decided}
+
+% Word count of the abstract, impact statement and Chapters 1-6 (running text, headings and captions;
+% equations, front matter, appendices and bibliography excluded). latexmkrc writes the live texcount
+% total to wordcount.aux as \thesisWordCount before each compile (on Overleaf, locally and in GitHub
+% Actions). To freeze the number on the final version, replace the definition below with the number,
+% e.g. \newcommand{\wordCount}{48,419}.
+\InputIfFileExists{wordcount.aux}{}{}
+\providecommand{\thesisWordCount}{(word count unavailable)}
+\newcommand{\wordCount}{\thesisWordCount}
+
+% Submission date: the date of the build, as day (with its ordinal: 1st, 2nd, 3rd, 4th, 11th to 13th, 21st, ...) month year.
+\newcommand{\dayOrdinal}{\ifnum\day=11 th\else\ifnum\day=12 th\else\ifnum\day=13 th\else\ifcase\numexpr\day-10*(\day/10)\relax th\or st\or nd\or rd\else th\fi\fi\fi\fi}
+\newcommand{\submissionDate}{\number\day\textsuperscript{\dayOrdinal}\ \ifcase\month\or January\or February\or March\or April\or May\or June\or July\or August\or September\or October\or November\or December\fi\ \number\year}
+
+% Replace the \textbf command and its contents with the title of your thesis.
+\newcommand{\thesisTitle}{\textbf{
+    THE\ TITLE\ OF\ YOUR\ THESIS
+}}
+
+% Replace the \textbf command and its contents with the name of your department.
+\newcommand{\department}{\textbf{DEPARTMENT\ OF\ PHYSICS\ AND\ ASTRONOMY }}
+
+% The image of your signature, for the declaration form. Until Title/signature.png exists, a blank
+% signature line is printed instead.
+\newcommand{\signatureFile}{Title/signature.png}
+
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{document}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\pagenumbering{arabic}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\include{./Title/title.tex}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\include{./Abstract/abstract.tex}
+\clearpage
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+{
+  \pagestyle{toc}
+  \tableofcontents{}
+  \thispagestyle{toc}
+}
+\newpage{}
+\clearpage
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% Remove glossary
+% {
+%   \pagestyle{glossary}
+%   \printunsrtglossary[type=main, title={Table of Acronyms}]{}
+%   \thispagestyle{glossary}
+% }
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\include{./Abstract/notation.tex}  
+\newpage{}
+\clearpage
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+{
+  \pagestyle{lof}
+  \addcontentsline{toc}{chapter}{List of Figures}
+  \listoffigures{}
+  \thispagestyle{lof}
+}
+\newpage{}
+\clearpage
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% Remove list of tables...
+% {
+%   \pagestyle{lot}
+%   \addcontentsline{toc}{chapter}{List of Tables}
+%   \listoftables{}
+%   \thispagestyle{lot}
+% }
+% \newpage{}
+% \clearpage
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% Remove list of algorithms...
+% {
+%   \pagestyle{loa}
+%   \addcontentsline{toc}{chapter}{List of Algorithms}
+%   \listofalgorithms{}
+%   \thispagestyle{loa}
+% }
+% \newpage{}
+% \clearpage
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% While drafting, uncomment \includeonly and list only the chapters being worked on. Each \include'd
+% file keeps its own .aux, so references to omitted chapters still resolve from the last full build;
+% this is the reliable way to stay inside Overleaf's compile time limit. Comment out for a full build.
+% \includeonly{./Chapters/2.tex,./Chapters/3.tex}
+
+% Keep the chapter files named 1.tex ... 6.tex: latexmkrc counts the words of Chapters/[1-6].tex.
+\include{./Chapters/1.tex}  % Introduction
+\include{./Chapters/2.tex}  % Background and theory
+\include{./Chapters/3.tex}  % Research chapter 1
+\include{./Chapters/4.tex}  % Research chapter 2
+\include{./Chapters/5.tex}  % Research chapter 3
+\include{./Chapters/6.tex}  % Conclusions and outlook
+
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\appendix
+\include{./Appendices/A.tex}  % Appendix A
+\include{./Appendices/B.tex}  % Appendix B
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\printbibliography{}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\end{document}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

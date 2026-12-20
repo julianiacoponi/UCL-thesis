@@ -1,0 +1,70 @@
+name: open review PR
+
+# Keeps one pull request open from main (where Overleaf pushes) into the branch "reviewed" (the
+# version last reviewed), so that every push from Overleaf gets the latexdiff, the review slide show
+# and the build report of build.yml. Merging that pull request marks the current text as reviewed;
+# the next push from Overleaf opens a new one.
+#
+# On the first run it creates "reviewed" at the repository's first commit (the blank template), so
+# the first pull request shows everything written so far.
+#
+# Needs one setting, once: Settings > Actions > General > Workflow permissions > tick "Allow GitHub
+# Actions to create and approve pull requests". GitHub does not start workflows for a pull request
+# opened by a workflow, so the report of the push that opened it appears only from the next push
+# (or at once if you click "Close pull request" and then "Reopen pull request").
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write        # create the "reviewed" branch
+  pull-requests: write   # open the pull request
+
+concurrency:
+  group: open-review-pr
+  cancel-in-progress: false
+
+jobs:
+  open:
+    if: ${{ !github.event.repository.is_template }}   # not in the template repository itself
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Create "reviewed" if needed, and open the review pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! git ls-remote --exit-code --heads origin reviewed >/dev/null; then
+            root=$(git rev-list --max-parents=0 HEAD | tail -n 1)
+            gh api "repos/$REPO/git/refs" -f ref=refs/heads/reviewed -f sha="$root" > /dev/null
+            echo "Created the branch \"reviewed\" at the first commit ${root::7}."
+          fi
+          git fetch -q origin reviewed
+          if [ -z "$(git rev-list origin/reviewed..HEAD)" ]; then
+            echo "main has nothing that is not already in reviewed: no pull request needed."
+            exit 0
+          fi
+          open=$(gh pr list --repo "$REPO" --base reviewed --head main --state open --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            echo "Review pull request #$open is already open."
+            exit 0
+          fi
+          cat > body.md <<'MD'
+          This pull request collects everything pushed from Overleaf since the last review. It was opened automatically.
+
+          **What happens now.** Every time you push from Overleaf, GitHub compiles the thesis and posts (and then updates) a comment below with the build report, a link to the **latexdiff PDF** (deletions red, additions blue) and a link to the **review slide show**, one slide per change. It takes 5 to 15 minutes; the yellow dot beside the latest commit turns into a green tick when it is done.
+
+          **The first report.** GitHub does not run the build for a pull request that a workflow opened, so the report starts with your next push from Overleaf. To get it now instead: scroll to the bottom of this page, click **Close pull request**, then **Reopen pull request**.
+
+          **When you have finished a round of review** (e.g. after sending the PDF to your supervisor): click **Merge pull request**, then **Confirm merge**. That marks the current text as reviewed; the next push from Overleaf opens a fresh pull request, which shows only what changed after that.
+          MD
+          gh pr create --repo "$REPO" --base reviewed --head main \
+            --title "Review: changes since the last review" --body-file body.md

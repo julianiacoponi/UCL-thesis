@@ -1,0 +1,125 @@
+name: review
+
+# Labels a pull request from the author's slide review (see .github/review/README.md).
+#
+# The review slide show ends with a summary that the author pastes as a PR comment, in one of two formats:
+#   plain text (the default)  its last line holds the decisions:
+#                               slide-review decisions v1: pr=84 sha=<sha> main=aav.rw prev=aa notes=M003,P001
+#                             (one key per view, one letter per slide; then the ids of the slides with a note, or -)
+#   for GitHub comment        starts with the marker <!-- slide-review --> and ends with a JSON block of decisions
+# A comment is taken as a review if it holds either the marker or "slide-review decisions v1:"; if it holds both
+# formats the JSON is used. When the repository owner posts or edits such a comment, this workflow labels the PR
+#   review: accepted            every change of every view in the review accepted, no notes, and the
+#                               review is of the PR's current head commit: ready to merge
+#   review: changes requested   anything rejected (r), accepted with revisions (v), rejected to be redone
+#                               (w: "reject and revise"), noted or left unreviewed (.)
+# A review of an older commit, or one made for another PR, changes nothing (a notice says so), and a new push removes
+# "review: accepted", since the new commit has not been reviewed yet.
+
+on:
+  issue_comment:
+    types: [created, edited]
+  pull_request:
+    types: [synchronize]
+
+permissions: {}
+
+jobs:
+  label:
+    if: >-
+      github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+      github.event.comment.user.login == github.repository_owner &&
+      (contains(github.event.comment.body, '<!-- slide-review -->') ||
+       contains(github.event.comment.body, 'slide-review decisions v1:'))
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write          # create the labels and set them (a PR's labels are its issue's labels)
+      pull-requests: read    # read the PR's head commit
+    steps:
+      - name: Read the review and label the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BODY: ${{ github.event.comment.body }}   # passed as data, never interpolated into the script
+          PR: ${{ github.event.issue.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          head=$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)
+          verdict=$(HEAD_SHA="$head" python3 - <<'EOF'
+          import json, os, re
+          body = os.environ["BODY"].replace("\r\n", "\n").replace("\r", "\n")   # GitHub keeps the browser's CRLF
+          def from_json(body):        # "For GitHub comment": a fenced JSON block
+              m = re.search(r"```json\s*(\{.*?\})\s*```", body, re.S)
+              try:
+                  r = json.loads(m.group(1)) if m else None
+              except ValueError:
+                  return None
+              return r if isinstance(r, dict) and isinstance(r.get("views"), dict) and r["views"] else None
+          def from_line(body):        # plain text: the last "slide-review decisions v1:" line
+              lines = re.findall(r"^[ \t>]*slide-review decisions v1:[ \t]*(.*?)[ \t]*$", body, re.M)
+              if not lines:
+                  return None
+              kv = dict(t.split("=", 1) for t in lines[-1].split() if "=" in t)
+              notes = [i for i in kv.pop("notes", "-").split(",") if i and i != "-"]
+              r = {"pr": kv.pop("pr", None), "sha": kv.pop("sha", ""), "views": {}}
+              for vid, d in kv.items():
+                  if not re.fullmatch(r"[avwr.]*", d):    # empty: a view without slides (never "accepted")
+                      return None
+                  # the view's notes: slide ids start with the view's prefix, but any note anywhere
+                  # already means "changes requested", so they are all put on the first view
+                  r["views"][vid] = {"d": d, "n": len(d), "notes": {}}
+              if not r["views"]:
+                  return None
+              first = next(iter(r["views"].values()))
+              first["notes"] = {i: "(note)" for i in notes}
+              return r
+          review = from_json(body) or from_line(body)
+          if not review:
+              print("invalid")
+          elif review.get("pr") not in (None, "") and str(review["pr"]) != os.environ["PR"]:
+              print("otherpr")
+          elif not os.environ["HEAD_SHA"].startswith(str(review.get("sha", "")) or "-"):
+              print("stale")
+          else:
+              # one letter per slide: a accepted, v accepted with revisions, w rejected and to be redone
+              # ("reject and revise"), r rejected, . not reviewed (summaries made before "w" existed have
+              # no "w"; they read the same). Only a view whose every letter is "a" (and that has no notes)
+              # counts as accepted: any "v", "w" or "r", or a slide left unreviewed, means changes requested.
+              def accepted(v):
+                  d = str(v.get("d") or "")
+                  return (bool(d) and len(d) == v.get("n") and set(d) == {"a"}
+                          and not any(str(t).strip() for t in (v.get("notes") or {}).values()))
+              print("accepted" if all(accepted(v) for v in review["views"].values()) else "changes")
+          EOF
+          )
+          echo "verdict: $verdict (PR head ${head::7})"
+          case "$verdict" in
+            accepted) add="review: accepted";          drop="review: changes requested" ;;
+            changes)  add="review: changes requested"; drop="review: accepted" ;;
+            stale)    echo "::notice::The review is of an older commit than the PR head ${head::7}; labels unchanged."; exit 0 ;;
+            otherpr)  echo "::notice::The review was made for another pull request; labels unchanged."; exit 0 ;;
+            *)        echo "::warning::No decisions (JSON block or 'slide-review decisions v1:' line) found in the slide-review comment; labels unchanged."; exit 0 ;;
+          esac
+          gh label create "review: accepted" --repo "$REPO" --color 1f883d \
+            --description "Every change accepted in the slide review: ready to merge" 2>/dev/null || true
+          gh label create "review: changes requested" --repo "$REPO" --color d93f0b \
+            --description "The slide review rejected changes, asked for revisions or left notes" 2>/dev/null || true
+          gh api -X POST "repos/$REPO/issues/$PR/labels" -f "labels[]=$add" > /dev/null
+          enc=$(jq -rn --arg n "$drop" '$n|@uri')
+          gh api -X DELETE "repos/$REPO/issues/$PR/labels/$enc" > /dev/null 2>&1 || true
+          echo "### Slide review: $add" >> "$GITHUB_STEP_SUMMARY"
+
+  # A new commit has not been reviewed: it is no longer "accepted".
+  unaccept:
+    if: >-
+      github.event_name == 'pull_request' &&
+      contains(github.event.pull_request.labels.*.name, 'review: accepted')
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Remove the accepted label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: gh api -X DELETE "repos/$REPO/issues/$PR/labels/review:%20accepted" > /dev/null || true

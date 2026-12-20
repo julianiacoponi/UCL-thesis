@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<!-- Template of .github/scripts/diff_slides.py: the script replaces the two placeholders with the title and the
+     slide data (JSON). Everything else here is static; review state lives in the browser's localStorage. -->
+<style>
+:root{
+  --bg:#f3f1ec; --panel:#fbfaf7; --card:#ffffff; --ink:#1f2328; --ink2:#59606b; --ink3:#8b919a;
+  --line:#e3dfd6; --line2:#ece9e2; --accent:#2f4b8f; --accent-soft:#e7ecf7;
+  --ok:#1f7a4d; --ok-soft:#e3f3ea; --no:#b3261e; --no-soft:#fbe7e5; --rev:#c27c00; --rev-soft:#fff1d2; --rw:#c2410c; --rw-soft:#fde3d2;
+  --note:#6a4fb3; --note-soft:#efeafb;
+  --shadow:0 1px 2px rgba(30,25,15,.06),0 6px 24px rgba(30,25,15,.07);
+  --r:10px; --sans:"Inter","Segoe UI",system-ui,-apple-system,sans-serif; --mono:"JetBrains Mono","SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:14px/1.45 var(--sans);color:var(--ink);background:var(--bg);display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr);overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+kbd{font:11px var(--mono);padding:1px 5px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;background:#fff;color:var(--ink2)}
+/* top bar */
+.top{display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{display:flex;flex-direction:column;min-width:0}
+.brand b{font-size:15px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand small{color:var(--ink3);font-size:12px}
+.seg{display:inline-flex;background:var(--line2);border-radius:9px;padding:3px}
+.seg button{border:0;background:transparent;padding:5px 12px;border-radius:7px;font-weight:550;color:var(--ink2);white-space:nowrap}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.seg button .c{font-weight:500;color:var(--ink3);margin-left:4px;font-size:12px}
+.progress{display:flex;align-items:center;gap:10px;margin-left:auto}
+.progress .lbl{font-variant-numeric:tabular-nums;color:var(--ink2);white-space:nowrap}
+.progress .lbl b{color:var(--ink)}
+.pbar{width:160px;height:8px;border-radius:5px;background:var(--line2);overflow:hidden;display:flex}
+.pbar i{display:block;height:100%}
+.pbar .a{background:var(--ok)} .pbar .v{background:var(--rev)} .pbar .w{background:var(--rw)} .pbar .r{background:var(--no)}
+.btn{text-decoration:none;border:1px solid var(--line);background:var(--card);padding:6px 12px;border-radius:8px;font-weight:550;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{border-color:#cfc9bc;background:#fdfcf9}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#263f7a}
+.btn.ok{color:var(--ok)} .btn.no{color:var(--no)} .btn.rv{color:var(--rev)}
+.btn.ok.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.no.on{background:var(--no);border-color:var(--no);color:#fff}
+.btn.rv.on,.btn.rv.pending{background:var(--rev);border-color:var(--rev);color:#fff}
+.btn.rw{color:var(--rw)}
+.btn.rw.on,.btn.rw.pending{background:var(--rw);border-color:var(--rw);color:#fff}
+/* split button: the main part applies the revise mode last chosen, the arrow opens the choice of the two */
+.split{display:inline-flex}
+.split>.btn:first-child{border-top-right-radius:0;border-bottom-right-radius:0}
+.split>.btn.dd{border-top-left-radius:0;border-bottom-left-radius:0;border-left-color:rgba(0,0,0,.12);padding-left:6px;padding-right:6px;margin-left:-1px}
+.menu{position:fixed;z-index:70;display:none;min-width:270px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:4px}
+.menu.on{display:block}
+.menu button{display:grid;grid-template-columns:20px 1fr auto;gap:8px;align-items:center;width:100%;text-align:left;border:0;background:none;padding:7px 10px;border-radius:7px}
+.menu button:hover,.menu button:focus{background:var(--line2);outline:0}
+.menu button.cur{background:var(--accent-soft)}
+.menu small{display:block;color:var(--ink3);font-size:11.5px;line-height:1.3}
+.menu .ic{font-size:15px;font-weight:700;text-align:center}
+.icon-btn{border:1px solid var(--line);background:var(--card);width:32px;height:32px;border-radius:8px;display:inline-grid;place-items:center;font-weight:700;color:var(--ink2)}
+#menu{display:none}
+/* layout */
+.wrap{display:grid;grid-template-columns:340px 1fr;min-height:0}
+aside{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.side-sec{padding:12px 14px;border-bottom:1px solid var(--line2)}
+.side-sec h3{margin:0 0 8px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);font-weight:650}
+.search{width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;font:inherit}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:20px;padding:2px 10px;font-size:12.5px;color:var(--ink2)}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.tree{max-height:32vh;overflow:auto;margin:0 -6px}
+.tree ul{list-style:none;margin:0;padding:0 0 0 14px}
+.tree>ul{padding-left:0}
+.tree .node{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:6px;cursor:pointer;font-size:13px}
+.tree .node:hover{background:var(--line2)}
+.tree .node.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.tree .tw{width:14px;color:var(--ink3);font-size:10px;text-align:center;flex:none}
+.tree .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tree .ct{font-size:11.5px;color:var(--ink3);font-variant-numeric:tabular-nums}
+.tree .ct.done{color:var(--ok)}
+.tree li.closed>ul{display:none}
+.bulk{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.bulk .btn{padding:4px 9px;font-size:12.5px}
+.bulk .hint{font-size:12px;color:var(--ink3);width:100%}
+.list{flex:1;overflow:auto;list-style:none;margin:0;padding:6px 0}
+.list li{display:grid;grid-template-columns:20px 44px 1fr auto;gap:8px;align-items:center;padding:6px 14px;cursor:pointer;border-left:3px solid transparent}
+.list li:hover{background:var(--line2)}
+.list li.on{background:var(--accent-soft);border-left-color:var(--accent)}
+.list .st{font-size:13px;text-align:center}
+.list .id{font:11.5px var(--mono);color:var(--ink3)}
+.list .lc{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list .pg{font-size:11.5px;color:var(--ink3);font-variant-numeric:tabular-nums}
+.st-a{color:var(--ok)} .st-r{color:var(--no)} .st-v{color:var(--rev);font-weight:700} .st-u{color:#c4bfb3} .st-n{color:var(--note)}
+.st-w{color:var(--no);font-weight:700} .st-rw{color:var(--rw);font-weight:700}
+.empty{padding:18px;color:var(--ink3)}
+/* main */
+main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.stage{flex:1;overflow:auto;padding:22px 26px 30px}
+.slide{max-width:1120px;margin:0 auto;background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);border:1px solid var(--line2)}
+.slide-head{padding:16px 20px 12px;border-bottom:1px solid var(--line2)}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;font-size:13px;color:var(--ink2)}
+.crumbs span:last-child{color:var(--ink);font-weight:600}
+.crumbs .sep{color:var(--ink3)}
+.meta{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.meta .sid{font:12px var(--mono);background:var(--line2);padding:2px 7px;border-radius:5px;color:var(--ink2)}
+.badge{font-size:12px;font-weight:650;padding:2px 9px;border-radius:20px;background:#efe7fb;color:#5b3a9b}
+.badge.fig{background:#e6f1f7;color:#1f5f80}
+.badge.fst{background:var(--line2);color:var(--ink2)}
+.meta .pages{font-size:12.5px;color:var(--ink3)}
+.decision{margin-left:auto;font-size:12.5px;font-weight:650;padding:2px 10px;border-radius:20px}
+.decision.a{background:var(--ok-soft);color:var(--ok)} .decision.r{background:var(--no-soft);color:var(--no)} .decision.v{background:var(--rev-soft);color:#8a5700}
+.decision.w{background:var(--rw-soft);color:#8f2f07}
+.reasons{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.reason{display:flex;gap:4px 8px;align-items:baseline;font-size:13px;flex-wrap:wrap}
+.reason .path{font-weight:600;color:var(--accent);white-space:nowrap}
+.reason .path.other{color:var(--ink3);font-weight:500}
+.reason .why{color:var(--ink2)}
+.body{padding:16px 20px 20px}
+.crop{margin:0 0 14px}
+.crop .cap{font-size:12px;color:var(--ink3);margin-bottom:4px;display:flex;justify-content:space-between}
+.crop img{display:block;width:100%;border:1px solid var(--line2);border-radius:6px;background:#fff}
+.crop+.crop{border-top:1px dashed var(--line);padding-top:12px}
+.legend{font-size:12px;color:var(--ink3);display:flex;gap:14px}
+.legend .b{color:#0000ff} .legend .rd{color:#d00}
+/* figure compare */
+.cmp-tabs{display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.cmp-tabs .file{font:12px var(--mono);color:var(--ink2);margin-left:auto}
+.sbs{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.sbs figure{margin:0}
+.sbs figcaption{font-size:12px;font-weight:650;color:var(--ink2);margin-bottom:5px;text-transform:uppercase;letter-spacing:.06em}
+.sbs img,.tog img{width:100%;display:block;border:1px solid var(--line2);border-radius:6px;background:#fff}
+.missing{display:grid;place-items:center;min-height:160px;border:1px dashed var(--line);border-radius:6px;color:var(--ink3);font-size:13px}
+.slider{position:relative;user-select:none;touch-action:none;border:1px solid var(--line2);border-radius:6px;overflow:hidden;cursor:ew-resize;background:#fff}
+.slider img{display:block;width:100%;pointer-events:none}
+.slider .over{position:absolute;inset:0}
+.slider .over img{position:absolute;top:0;left:0;width:100%}
+.slider .handle{position:absolute;top:0;bottom:0;width:2px;background:var(--accent);box-shadow:0 0 0 1px #fff}
+.slider .handle::after{content:"\2194";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:15px}
+.slider .tag{position:absolute;top:8px;font-size:11px;font-weight:700;background:rgba(31,35,40,.75);color:#fff;padding:2px 8px;border-radius:4px;letter-spacing:.05em}
+.tog{position:relative;cursor:pointer}
+.tog .tag{position:absolute;top:8px;left:8px;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;color:#fff}
+.tog .tag.before{background:var(--no)} .tog .tag.after{background:var(--ok)}
+.fignote{font-size:12.5px;color:var(--ink3);margin-top:8px}
+/* difference view: black where nothing changed, changed pixels bright */
+.dif{position:relative;background:#000;border-radius:6px;overflow:hidden;border:1px solid #000}
+.dif canvas{display:block;width:100%;height:auto}
+.dif .blend{position:relative}
+.dif .blend img{display:block;width:100%}
+.dif .blend img+img{position:absolute;top:0;left:0;mix-blend-mode:difference}
+.difbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--ink2);margin-top:8px}
+.difbar label{display:inline-flex;gap:5px;align-items:center;cursor:pointer}
+.difbar .difnum{font-variant-numeric:tabular-nums}
+.difbar select{font:inherit;font-size:12.5px;padding:1px 4px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.difbar .warnsz{color:#8a5700}
+/* review bar */
+.review{border-top:1px solid var(--line);background:var(--card);padding:10px 18px;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}
+.review .hintline{grid-column:1/-1;font-size:11.5px;color:var(--ink3);margin-top:-6px}
+.review .acts{display:flex;gap:8px}
+.review textarea{width:100%;min-height:38px;height:38px;resize:none;overflow-y:hidden;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;line-height:1.45;background:#fffdf8;transition:height .08s}
+.review textarea:focus{outline:2px solid var(--note);border-color:transparent}
+.review textarea.need,.review textarea.need:focus{outline:2px solid var(--rev);border-color:transparent;background:var(--rev-soft)}
+.review textarea.need::placeholder{color:#8a5700}
+@keyframes nudge{0%,100%{transform:none}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.review textarea.shake{animation:nudge .25s 2}
+.review .nav{display:flex;gap:6px;align-items:center}
+.review .pos{font-size:12.5px;color:var(--ink3);min-width:70px;text-align:center;font-variant-numeric:tabular-nums}
+/* overlays */
+.ov{position:fixed;inset:0;background:rgba(25,22,16,.45);display:none;align-items:flex-start;justify-content:center;padding:4vh 16px;z-index:50;overflow:auto}
+.ov.on{display:flex}
+.sheet{background:var(--card);border-radius:14px;max-width:860px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.25);padding:24px 28px}
+.sheet h2{margin:0 0 4px;font-size:21px;letter-spacing:-.01em}
+.sheet .sub{color:var(--ink2);margin:0 0 16px}
+.stats{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:10px 0 16px}
+.stat{border:1px solid var(--line2);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--ink3);text-transform:uppercase;letter-spacing:.06em}
+.stat.a b{color:var(--ok)} .stat.v b{color:var(--rev)} .stat.w b{color:var(--rw)} .stat.r b{color:var(--no)} .stat.n b{color:var(--note)}
+/* "all reviewed" prompt, centred over the page */
+.ov.center{align-items:center}
+.done{max-width:520px;text-align:center;padding:30px 32px 24px;position:relative}
+.done .big-ic{width:58px;height:58px;border-radius:50%;background:var(--ok-soft);color:var(--ok);display:grid;place-items:center;font-size:30px;margin:0 auto 12px}
+.done h2{font-size:23px}
+.done .mini{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--ink2);margin:8px 0 18px}
+.done .mini b{font-variant-numeric:tabular-nums}
+.btn.big{font-size:17px;padding:12px 30px;border-radius:12px}
+.done .x{position:absolute;top:10px;right:10px}
+.done .also{font-size:12.5px;color:var(--ink3);margin-top:14px}
+.sheet h4{margin:16px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink3)}
+.items{list-style:none;margin:0;padding:0;border:1px solid var(--line2);border-radius:10px;max-height:30vh;overflow:auto}
+.items li{padding:8px 12px;border-bottom:1px solid var(--line2);font-size:13px;cursor:pointer}
+.items li:last-child{border-bottom:0}
+.items li:hover{background:var(--line2)}
+.items .q{color:var(--note);margin-top:2px;white-space:pre-wrap}
+.warn.bad{background:var(--no-soft);color:#7a1a14}
+.warn{background:var(--rev-soft);color:#6b3d00;border-radius:8px;padding:8px 12px;font-size:13px;margin:10px 0}
+.md{width:100%;height:240px;font:12px/1.4 var(--mono);border:1px solid var(--line);border-radius:8px;padding:10px;background:#fbfaf7}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.explain{font-size:13px;color:var(--ink2);background:var(--accent-soft);border-radius:8px;padding:10px 12px;margin-top:12px}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13.5px;margin:10px 0;align-items:center}
+.keys>kbd{justify-self:start}
+/* in-page PDF panel (pdf.js, loaded on demand), beside the slide; the slide and its crops stay as they are */
+.mainrow{flex:1;display:flex;min-height:0}
+.mainrow .stage{flex:1 1 auto;min-width:0}
+.pdfp{display:none;flex:0 0 44%;max-width:860px;flex-direction:column;border-left:1px solid var(--line);background:#e9e6df;min-width:0}
+body.pdfon .pdfp{display:flex}
+.pdfp .bar{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--card);border-bottom:1px solid var(--line);font-size:12.5px;color:var(--ink2)}
+.pdfp .bar .nm{font:12px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+.pdfp .bar .btn{padding:3px 9px;font-size:12.5px}
+.pdfp .bar .icon-btn{width:26px;height:26px}
+.pdfp .bar .pgn{font-variant-numeric:tabular-nums;white-space:nowrap}
+#pdfret{display:none}
+#pdfret.on{display:inline-flex}
+.pdfs{flex:1;overflow-x:auto;overflow-y:scroll;scrollbar-gutter:stable;padding:10px 12px;position:relative;overflow-anchor:none}
+.pdfs .pg{position:relative;margin:0 auto 10px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.pdfs .pg canvas{display:block;width:100%;height:100%}
+.pdfs .pg .no{position:absolute;bottom:4px;right:8px;font-size:11px;color:var(--ink3)}
+.pdfs .pg.chg .no{color:var(--accent);font-weight:650}
+.pdfs .pg.lo .no::after{content:" · figures at low resolution";font-weight:400;color:var(--ink3)}
+.pdfs .gap{text-align:center;font-size:11.5px;color:var(--ink3);margin:-2px auto 10px}
+.pdfs .hl{position:absolute;left:3%;right:3%;border:2px solid #ffb300;background:rgba(255,213,0,.16);border-radius:4px;pointer-events:none;box-shadow:0 0 0 3px rgba(255,179,0,.18)}
+.pdfp .msg{padding:22px 18px;font-size:13px;color:var(--ink2)}
+.pdfp .msg .btn{margin-top:10px}
+body.dragpdf .stage{outline:3px dashed var(--accent);outline-offset:-6px}
+.sumtabs{display:flex;align-items:center;gap:10px;margin:4px 0 8px}
+.toast{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 16px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:60}
+.toast.on{opacity:.95}
+@media (max-width:920px){
+  .stats{grid-template-columns:repeat(3,1fr)}
+  .wrap{grid-template-columns:1fr}
+  aside{position:fixed;top:0;bottom:0;left:0;width:min(340px,88vw);z-index:40;transform:translateX(-102%);transition:transform .2s;box-shadow:var(--shadow)}
+  aside.open{transform:none}
+  #menu{display:inline-grid}
+  .pbar{width:90px}
+  .stage{padding:12px}
+  .sbs{grid-template-columns:1fr}
+  .review{grid-template-columns:1fr;gap:8px}
+  .top{gap:8px;padding:8px 10px}
+  .brand{flex:1 1 calc(100% - 50px)}
+  .seg{order:3}
+  #views{width:100%}
+  #views button{flex:1}
+  .progress{order:4}
+  .progress{margin-left:0;width:100%;flex-wrap:wrap;gap:8px}
+  .progress .lbl{order:-1}
+  .progress .pbar{flex:1 1 120px}
+  .brand b{white-space:normal}
+  .crumbs{font-size:12px}
+  .seg{max-width:100%;overflow:auto}
+  .reason .path{white-space:normal}
+  .slide-head,.body{padding-left:12px;padding-right:12px}
+  .review .acts{justify-content:space-between}
+  .review .hintline{display:none}
+  .pdfp,#pdfpane{display:none !important}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <button class="icon-btn" id="menu" title="Slides">&#9776;</button>
+  <div class="brand"><b id="title"></b><small id="subtitle"></small></div>
+  <div class="seg" id="views"></div>
+  <div class="progress">
+    <span class="lbl" id="plbl"></span>
+    <div class="pbar"><i class="a" id="pa"></i><i class="v" id="pv"></i><i class="w" id="pw"></i><i class="r" id="pr"></i></div>
+    <a class="btn" id="pdflink" target="_blank" rel="noopener" title="Open the latexdiff PDF of this view at this slide's page (new tab)">Open in PDF &#8599;</a>
+    <button class="btn" id="pdfpane" title="Show the latexdiff PDF beside the slides, following each slide (P)">&#9638; PDF beside</button>
+    <button class="btn" id="undo" title="Undo (U)">&#8630; Undo</button>
+    <button class="icon-btn" id="help" title="Help (?)">?</button>
+    <button class="btn primary" id="finish">Finish review</button>
+  </div>
+</header>
+<div class="wrap">
+  <aside id="side">
+    <div class="side-sec">
+      <input class="search" id="q" type="search" placeholder="Search location, figure, words…  ( / )">
+      <div class="chips" id="sfilter"></div>
+    </div>
+    <div class="side-sec">
+      <h3>Reasons</h3>
+      <div class="tree" id="tree"></div>
+    </div>
+    <div class="side-sec">
+      <div class="bulk">
+        <span class="hint" id="bulkhint"></span>
+        <button class="btn ok" id="accAll">&#10003; Accept all</button>
+        <span class="split"><button class="btn rv" id="revAll" title="Revise all: asks for one note, added to the slides that have none">&#8635; Revise all</button><button class="btn rv dd" id="revAllDd" title="Accept but revise, or reject and revise" aria-haspopup="menu">&#9662;</button></span>
+        <button class="btn no" id="rejAll">&#10007; Reject all</button>
+        <button class="btn" id="clrAll">Clear all</button>
+      </div>
+    </div>
+    <ol class="list" id="list"></ol>
+  </aside>
+  <main>
+    <div class="mainrow">
+      <div class="stage" id="stage"></div>
+      <section class="pdfp" id="pdfp" aria-label="latexdiff PDF">
+        <div class="bar"><span class="nm" id="pdfnm"></span><span class="pgn" id="pdfpg"></span>
+          <button class="btn" id="pdfret" title="Scroll the PDF back to this slide's change (G)">&#8982; Return to diff</button>
+          <button class="icon-btn" id="pdfclose" title="Hide the PDF (P)">&times;</button></div>
+        <div class="pdfs" id="pdfs"></div>
+      </section>
+    </div>
+    <input type="file" id="pdffile" accept="application/pdf,.pdf" multiple hidden>
+    <div class="review" id="review">
+      <div class="acts">
+        <button class="btn ok" id="acc" title="Accept (A, or Enter)">&#10003; Accept <kbd>A</kbd></button>
+        <span class="split"><button class="btn rv" id="rev" title="Accept but revise (V): keep the change, but rework it as your note says (a note is required)">&#8635; <span id="revlbl">Revise</span> <kbd>V</kbd></button><button class="btn rv dd" id="revdd" title="Revise: accept but revise, or reject and revise (both need a note)" aria-haspopup="menu">&#9662;</button></span>
+        <button class="btn no" id="rej" title="Reject (R)">&#10007; Reject <kbd>R</kbd></button>
+      </div>
+      <textarea id="note" rows="1" placeholder="Note for the next commit (N), e.g. “keep it, but shorten the second sentence”"></textarea>
+      <div class="nav">
+        <button class="icon-btn" id="prev" title="Previous (↑ or ←)">&uarr;</button>
+        <span class="pos" id="pos"></span>
+        <button class="icon-btn" id="next" title="Next (↓ or →)">&darr;</button>
+      </div>
+      <div class="hintline"><kbd>Enter</kbd> accept and go to the next slide (only moves on if the slide is already decided) · <kbd>Shift</kbd>+<kbd>Enter</kbd> new line in the note · <kbd>&uarr;</kbd>/<kbd>&darr;</kbd> previous / next</div>
+    </div>
+  </main>
+</div>
+
+<div class="ov" id="helpov"><div class="sheet">
+  <h2>Reviewing these changes</h2>
+  <p class="sub">Each slide is one changed passage of the thesis (blue: added, red: removed), or a figure file that changed, shown before and after.</p>
+  <div class="keys">
+    <kbd>&uarr; / &darr;</kbd><span>previous / next slide, in the order of the list on the left (also <kbd>&larr;</kbd> / <kbd>&rarr;</kbd>, <kbd>K</kbd> / <kbd>J</kbd>; in the note: <kbd>Alt</kbd>+<kbd>&uarr;</kbd> / <kbd>&darr;</kbd>)</span>
+    <kbd>Enter</kbd><span>accept and go to the next slide, also from inside the note; on a slide already rejected or marked revise (or accepted) it only goes to the next one</span>
+    <kbd>Shift</kbd><span><kbd>Shift</kbd>+<kbd>Enter</kbd> in the note starts a new line</span>
+    <kbd>A</kbd><span>accept the change</span>
+    <kbd>V</kbd><span><i>Revise</i>, in the mode last chosen (at first <i>accept but revise</i>: keep the change but rework it); needs a note saying how, then <kbd>Enter</kbd>. The arrow beside <i>Revise</i> chooses between <i>accept but revise</i> and <i>reject and revise</i> (drop this version and redo it as the note says)</span>
+    <kbd>Shift+V</kbd><span>the other revise mode (<i>reject and revise</i> when <kbd>V</kbd> is <i>accept but revise</i>, and the other way round); it becomes the one <kbd>V</kbd> gives</span>
+    <kbd>R</kbd><span>reject the change (say why in the note)</span>
+    <kbd>N</kbd><span>write a note: what to change in the next commit; <kbd>Esc</kbd> leaves the note</span>
+    <kbd>C</kbd><span>clear the decision of this slide</span>
+    <kbd>U</kbd><span>undo the last action (also <kbd>Ctrl</kbd>+<kbd>Z</kbd> outside the note)</span>
+    <kbd>T</kbd><span>figure slides: switch between before and after</span>
+    <kbd>D</kbd><span>figure slides: difference view (black where nothing changed, changes bright)</span>
+    <kbd>/</kbd><span>search</span>
+    <kbd>P</kbd><span>show / hide the latexdiff PDF beside the slides; it follows each slide, and <kbd>G</kbd> (<i>Return to diff</i>) scrolls it back to the change</span>
+  </div>
+  <div class="explain">Your choices are saved in this browser only (per commit and per view), so you can close the page and come back.
+    When you are done, press <b>Finish review</b>, check the summary and press <b>Confirm</b>: it produces a short text to paste as a
+    comment on the pull request. That comment is how your decisions reach the next commit: the rejected changes, the ones
+    to revise and your notes are what gets reworked. A review in which everything is accepted, with no notes, marks the pull request <i>review: accepted</i>.</div>
+  <div class="row"><button class="btn primary" data-close>Got it</button></div>
+</div></div>
+
+<div class="ov" id="finov"><div class="sheet" id="finsheet"></div></div>
+<div class="ov center" id="doneov" role="dialog" aria-modal="true" aria-labelledby="donettl"><div class="sheet done" id="donesheet"></div></div>
+<div class="menu" id="revmenu" role="menu">
+  <button data-r="v" role="menuitem"><span class="ic st-v">&#8635;</span><span><b>Accept but revise</b><small>keep the change, rework it as the note says</small></span><kbd data-k="v"></kbd></button>
+  <button data-r="w" role="menuitem"><span class="ic st-rw">&#8634;</span><span><b>Reject and revise</b><small>drop this version, redo it as the note says</small></span><kbd data-k="w"></kbd></button>
+</div>
+<div class="toast" id="toast"></div>
+
+<script id="data" type="application/json">__DATA__</script>
+__PDFS__
+<script>
+(function(){
+'use strict';
+const D = JSON.parse(document.getElementById('data').textContent);
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const OTHER = 'Other / unclassified';
+const SEP = '\u0001';
+
+// ------------------------------------------------------------------ storage (never fatal)
+const store = {
+  get(k){ try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch(e){ return null; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){ /* private mode or quota: keep in memory */ } }
+};
+const key = vid => 'slide-review:' + (D.sha || 'local') + ':' + vid;
+const S = {};                     // view id -> {d: {slideId: 'a'|'v'|'w'|'r'}, n: {slideId: text}}
+                                  // (v: accept but revise, w: reject and revise; both need a note)
+D.views.forEach(v => { const s = store.get(key(v.id)) || {}; S[v.id] = {d: s.d || {}, n: s.n || {}}; });
+const ui = store.get('slide-review-ui:' + (D.sha || 'local')) || {};
+let history = [];                 // [{view, changes: [{id, d, n}]}] previous values, for undo
+let vi = Math.max(0, D.views.findIndex(v => v.id === ui.view));
+let filt = {reason: '', status: 'all', q: ''};
+let cur = {};                     // view id -> current slide id
+let cmpMode = ui.cmp || 'sbs', flip = {};
+let difCtx = !!ui.difctx, difAlign = ui.difalign || 'natural';          // difference view: faint 'after' image underneath for context
+let pendingRev = null, pendingView = null, pendingMode = 'v';   // slide (and view) waiting for a note before it is marked 'v' or 'w'
+let lastRev = ui.rev === 'w' ? 'w' : 'v';      // the revise mode of the Revise button and of V (Shift+V: the other one)
+let finishDue = false;                         // the last undecided slide of the view was just decided: offer to finish
+
+const V = () => D.views[vi];
+const st = () => S[V().id];
+const saveUi = () => { ui.view = V().id; ui.cmp = cmpMode; ui.difctx = difCtx; ui.difalign = difAlign; ui.rev = lastRev; store.set('slide-review-ui:' + (D.sha || 'local'), ui); };
+const save = () => { store.set(key(V().id), st()); saveUi(); };
+const status = s => st().d[s.id] || '';
+const hasNote = s => !!(st().n[s.id] || '').trim();
+const isRev = d => d === 'v' || d === 'w';
+const revNoNote = s => isRev(status(s)) && !hasNote(s);   // both revise modes need a note saying how
+const LABEL = {a: 'accept ', v: 'accept but revise ', w: 'reject and revise ', r: 'reject ', '': 'clear '};
+const REVNAME = {v: 'Accept but revise', w: 'Reject and revise'};
+const otherRev = m => m === 'v' ? 'w' : 'v';
+
+// ------------------------------------------------------------------ filtering
+function reasonKeys(s){
+  const keys = new Set();
+  s.reasons.forEach(r => { for (let i = 1; i <= r.path.length; i++) keys.add(r.path.slice(0, i).join(SEP)); });
+  return keys;
+}
+function visible(){
+  const q = filt.q.trim().toLowerCase();
+  return V().slides.filter(s => {
+    if (filt.reason && !reasonKeys(s).has(filt.reason)) return false;
+    const d = status(s);
+    if (filt.status === 'todo' && d) return false;
+    if (filt.status === 'a' && d !== 'a') return false;
+    if (filt.status === 'v' && d !== 'v') return false;
+    if (filt.status === 'w' && d !== 'w') return false;
+    if (filt.status === 'r' && d !== 'r') return false;
+    if (filt.status === 'n' && !hasNote(s)) return false;
+    if (q && !(s.search.includes(q) || s.id.toLowerCase() === q || s.reasons.some(r => r.path.join(' ').toLowerCase().includes(q)))) return false;
+    return true;
+  });
+}
+
+// ------------------------------------------------------------------ actions with undo
+function apply(changes, label){
+  const v = V().id, prev = [];
+  const open = () => V().slides.filter(s => !st().d[s.id]).length, before = open();
+  changes.forEach(c => {
+    prev.push({id: c.id, d: st().d[c.id] || '', n: st().n[c.id] || ''});
+    if ('d' in c){ if (c.d) st().d[c.id] = c.d; else delete st().d[c.id]; }
+    if ('n' in c){ if (c.n) st().n[c.id] = c.n; else delete st().n[c.id]; }
+  });
+  history.push({view: v, changes: prev, label});
+  if (history.length > 500) history.shift();
+  save();
+  if (before > 0 && open() === 0 && V().slides.length) finishDue = true;   // shown once render() has run
+}
+function undo(){
+  const h = history.pop();
+  if (!h){ toast('Nothing to undo'); return; }
+  const vv = D.views.findIndex(x => x.id === h.view);
+  if (vv !== vi){ vi = vv; }
+  h.changes.forEach(c => {
+    if (c.d) S[h.view].d[c.id] = c.d; else delete S[h.view].d[c.id];
+    if (c.n) S[h.view].n[c.id] = c.n; else delete S[h.view].n[c.id];
+  });
+  save();
+  if (h.changes.length === 1) cur[h.view] = h.changes[0].id;
+  toast('Undone: ' + (h.label || 'change'));
+  render();
+}
+function decide(d){
+  const s = current(); if (!s) return;
+  if (isRev(d) && d !== lastRev){ lastRev = d; saveUi(); revButtons(); }
+  const nd = status(s) === d ? '' : d;
+  if (pendingRev === s.id && isRev(d)){                          // a revise mode while waiting for the note:
+    if (d !== pendingMode){ askRevNote(s, d); return; }          // the other mode: switch to it
+    clearPending();                                              // the same: confirm it if the note has text, else cancel
+    if (hasNote(s)) setDecision(s, d, true); else renderSlide();
+    return;
+  }
+  if (isRev(nd) && !hasNote(s)){ askRevNote(s, nd); return; }   // finalised once the note has text
+  if (pendingRev) clearPending();
+  setDecision(s, nd, true);
+}
+function setDecision(s, nd, move){
+  const list = visible(), i = list.findIndex(x => x.id === s.id);
+  apply([{id: s.id, d: nd}], LABEL[nd] + s.id);
+  if (!move){ render(); return; }
+  if (nd){                       // move on to the next slide of the list as it was
+    const after = visible();
+    const nxt = list[i + 1] && after.find(x => x.id === list[i + 1].id) ? list[i + 1] : (after[i] && after[i].id !== s.id ? after[i] : after[i + 1]);
+    if (nxt) cur[V().id] = nxt.id;
+  }
+  render();
+}
+// a revise without a note: hold the choice, point at the note box, and finalise when a note is written
+function askRevNote(s, mode){
+  pendingRev = s.id; pendingView = V().id; pendingMode = mode || lastRev;
+  const n = $('#note');
+  n.classList.add('need');
+  n.placeholder = REVNAME[pendingMode] + ' ' + s.id + ': ' + (pendingMode === 'w' ? 'how should it be redone?' : 'what should change?') + ' (required; Enter to confirm, Esc to cancel)';
+  revButtons();
+  n.classList.remove('shake'); void n.offsetWidth; n.classList.add('shake');
+  n.focus();
+  renderSlide();
+  toast(REVNAME[pendingMode] + ' needs a note: say what to change, then press Enter');
+}
+const NOTE_PH = $('#note').placeholder;
+function clearPending(){
+  pendingRev = pendingView = null;
+  const n = $('#note'); n.classList.remove('need', 'shake'); n.placeholder = NOTE_PH;
+  revButtons();
+}
+// the Revise buttons (slide and bulk) show the mode V gives; the arrow beside them opens the choice of both
+function revButtons(){
+  const s = current(), d = s ? status(s) : '', mode = pendingRev && s && pendingRev === s.id ? pendingMode : lastRev;
+  const b = $('#rev'), dd = $('#revdd');
+  [b, dd].forEach(x => { x.classList.toggle('rv', mode === 'v'); x.classList.toggle('rw', mode === 'w'); });
+  $('#revlbl').textContent = mode === 'w' ? 'Reject + revise' : 'Accept + revise';
+  b.title = REVNAME[mode] + ' (V): ' + (mode === 'w' ? 'drop this version and redo it as your note says' : 'keep the change, but rework it as your note says') +
+            ' (a note is required). The arrow, or Shift+V, gives ' + REVNAME[otherRev(mode)].toLowerCase() + '.';
+  b.classList.toggle('on', d === mode); dd.classList.toggle('on', isRev(d));
+  [b, dd].forEach(x => x.classList.toggle('pending', !!(s && pendingRev === s.id)));
+  if (isRev(d)){ dd.classList.toggle('rv', d === 'v'); dd.classList.toggle('rw', d === 'w'); }
+  const ba = $('#revAll'), bd = $('#revAllDd');
+  [ba, bd].forEach(x => { x.classList.toggle('rv', lastRev === 'v'); x.classList.toggle('rw', lastRev === 'w'); });
+  ba.innerHTML = (lastRev === 'w' ? '&#8634; Reject + revise all' : '&#8635; Accept + revise all');
+  ba.title = REVNAME[lastRev] + ' all: asks for one note, added to the slides that have none (the arrow: the other revise mode)';
+  document.querySelectorAll('#revmenu kbd').forEach(k => k.textContent = k.dataset.k === lastRev ? 'V' : 'Shift+V');
+  document.querySelectorAll('#revmenu button').forEach(x => x.classList.toggle('cur', x.dataset.r === lastRev));
+}
+let menuPick = null;
+function revMenu(anchor, pick){
+  const m = $('#revmenu');
+  if (m.classList.contains('on') && menuPick && menuPick.anchor === anchor){ closeMenu(); return; }
+  revButtons();
+  menuPick = {anchor, pick};
+  m.classList.add('on');
+  const r = anchor.getBoundingClientRect(), mh = m.offsetHeight, mw = m.offsetWidth;
+  m.style.left = Math.max(8, Math.min(innerWidth - mw - 8, r.right - mw)) + 'px';
+  m.style.top = (r.top - mh - 6 > 8 ? r.top - mh - 6 : r.bottom + 6) + 'px';
+  (m.querySelector('button.cur') || m.querySelector('button')).focus();
+}
+function closeMenu(){ $('#revmenu').classList.remove('on'); menuPick = null; }
+$('#revmenu').querySelectorAll('button').forEach(b => b.onclick = () => {
+  const pk = menuPick; closeMenu(); if (!pk) return;
+  lastRev = b.dataset.r; saveUi(); revButtons(); pk.pick(lastRev);
+});
+$('#revmenu').addEventListener('keydown', e => {
+  const bs = [...$('#revmenu').querySelectorAll('button')], i = bs.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); e.stopPropagation(); bs[(i + (e.key === 'ArrowDown' ? 1 : bs.length - 1)) % bs.length].focus(); }
+  else if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); closeMenu(); }
+});
+document.addEventListener('mousedown', e => { if ($('#revmenu').classList.contains('on') && !e.target.closest('#revmenu, .dd')) closeMenu(); }, true);
+function bulk(d){
+  const list = visible(); if (!list.length) return;
+  const what = {a: 'Accept', v: 'Accept but revise', w: 'Reject and revise', r: 'Reject', '': 'Clear the decisions and notes of'}[d];
+  let note = '';
+  if (isRev(d)){
+    const missing = list.filter(s => !hasNote(s)).length;
+    if (missing){
+      note = (prompt(`${what} needs a note. Note for the ${missing} of the ${list.length} slides in this filter that have none` +
+                     ' (slides with a note keep theirs):') || '').trim();
+      if (!note){ toast('Nothing changed: a revise needs a note'); return; }
+    } else if (list.length > 1 && !confirm(what + ' all ' + list.length + ' slides in the current filter?')) return;
+  } else if (list.length > 1 && !confirm(what + ' all ' + list.length + ' slides in the current filter?')) return;
+  if (pendingRev) clearPending();
+  apply(list.map(s => isRev(d) ? (hasNote(s) ? {id: s.id, d} : {id: s.id, d, n: note}) : d ? {id: s.id, d} : {id: s.id, d: '', n: ''}),
+        LABEL[d] + list.length + ' slides');
+  render();
+}
+
+// ------------------------------------------------------------------ navigation
+function current(){
+  const list = visible();
+  let s = list.find(x => x.id === cur[V().id]);
+  if (!s){ s = list[0]; if (s) cur[V().id] = s.id; }
+  return s || null;
+}
+function go(delta){
+  const list = visible(); if (!list.length) return;
+  const i = list.findIndex(x => x.id === cur[V().id]);
+  const j = Math.max(0, Math.min(list.length - 1, (i < 0 ? 0 : i) + delta));
+  cur[V().id] = list[j].id; render(true);
+}
+
+// ------------------------------------------------------------------ rendering
+const ICON = {a: '<span class="st-a" title="accepted">&#10003;</span>', v: '<span class="st-v" title="accept but revise">&#8635;</span>',
+              w: '<span class="st-rw" title="reject and revise">&#8634;</span>',
+              r: '<span class="st-r" title="rejected">&#10007;</span>', '': '<span class="st-u" title="not reviewed">&#9675;</span>'};
+const DECISION = {a: '&#10003; Accepted', v: '&#8635; Accept but revise', w: '&#8634; Reject and revise', r: '&#10007; Rejected'};
+function shortLoc(s){
+  if (s.kind === 'figure') return (s.float || s.file.split('/').pop()) + ' (figure file)';
+  const l = s.loc.slice(1).map(x => x.replace(/^([A-Z]?[\d.]+) .*/, '$1'));
+  const ch = (s.loc[0] || 'Front matter').replace(/^(Chapter|Appendix) (\w+): .*/, (m, a, b) => (a === 'Chapter' ? 'Ch. ' : 'App. ') + b);
+  const tail = s.loc.length > 1 ? s.loc[s.loc.length - 1] : '';
+  return (s.float ? s.float + ' · ' : '') + ch + (tail ? ' › ' + tail : '');
+}
+function locLine(s){
+  if (!s.loc.length) return s.pages.length ? 'Front matter' : 'Not placed in the thesis';
+  return s.loc.map(x => x.replace(/^(Chapter|Appendix) (\w+): /, '$1 $2 ')).join(' › ');
+}
+function pagesText(p){ return !p.length ? '' : p.length === 1 ? 'p. ' + p[0] : 'pp. ' + p[0] + '–' + p[p.length - 1]; }
+
+function renderViews(){
+  const box = $('#views');
+  if (D.views.length < 2){ box.style.display = 'none'; return; }
+  box.innerHTML = D.views.map((v, i) => `<button class="${i === vi ? 'on' : ''}" data-v="${i}" title="${esc(v.base ? v.base.slice(0,7) + ' → ' + v.head.slice(0,7) : '')}">${esc(v.label)}<span class="c">${v.slides.length}</span></button>`).join('');
+  box.querySelectorAll('button').forEach(b => b.onclick = () => { vi = +b.dataset.v; filt.reason = ''; save(); render(); });
+}
+function renderProgress(){
+  const sl = V().slides, n = sl.length;
+  const a = sl.filter(s => status(s) === 'a').length, r = sl.filter(s => status(s) === 'r').length, v = sl.filter(s => status(s) === 'v').length;
+  const w = sl.filter(s => status(s) === 'w').length;
+  $('#plbl').innerHTML = `<b>${a + v + w + r}</b> / ${n} reviewed`;
+  $('#pa').style.width = (n ? 100 * a / n : 0) + '%';
+  $('#pv').style.width = (n ? 100 * v / n : 0) + '%';
+  $('#pw').style.width = (n ? 100 * w / n : 0) + '%';
+  $('#pr').style.width = (n ? 100 * r / n : 0) + '%';
+  $('#undo').disabled = !history.length;
+  pdfLink();
+}
+function renderStatusChips(){
+  const sl = V().slides;
+  const c = {all: sl.length, todo: sl.filter(s => !status(s)).length, a: sl.filter(s => status(s) === 'a').length,
+             v: sl.filter(s => status(s) === 'v').length, w: sl.filter(s => status(s) === 'w').length,
+             r: sl.filter(s => status(s) === 'r').length, n: sl.filter(hasNote).length};
+  const names = {all: 'All', todo: 'To review', a: 'Accepted', v: 'Accept + revise', w: 'Reject + revise', r: 'Rejected', n: 'With note'};
+  $('#sfilter').innerHTML = Object.keys(names).map(k => `<button class="chip ${filt.status === k ? 'on' : ''}" data-s="${k}">${names[k]} ${c[k]}</button>`).join('');
+  $('#sfilter').querySelectorAll('button').forEach(b => b.onclick = () => { filt.status = b.dataset.s; render(); });
+}
+function renderTree(){
+  const root = {kids: new Map(), ids: new Set()};
+  V().slides.forEach(s => s.reasons.forEach(r => {
+    let n = root; root.ids.add(s.id);
+    r.path.forEach(p => { if (!n.kids.has(p)) n.kids.set(p, {kids: new Map(), ids: new Set()}); n = n.kids.get(p); n.ids.add(s.id); });
+  }));
+  const done = ids => [...ids].filter(id => st().d[id]).length;
+  const closed = ui.closed || (ui.closed = {});
+  const sortKids = m => [...m.entries()].sort((x, y) => (x[0] === OTHER) - (y[0] === OTHER) || 0);
+  function ul(n, prefix){
+    return '<ul>' + sortKids(n.kids).map(([name, k]) => {
+      const keyp = prefix ? prefix + SEP + name : name, dn = done(k.ids), has = k.kids.size > 0;
+      return `<li class="${closed[keyp] ? 'closed' : ''}"><div class="node ${filt.reason === keyp ? 'on' : ''}" data-k="${esc(keyp)}">
+        <span class="tw" data-t="${esc(keyp)}">${has ? (closed[keyp] ? '&#9656;' : '&#9662;') : ''}</span>
+        <span class="nm" title="${esc(name)}">${esc(name)}</span>
+        <span class="ct ${dn === k.ids.size ? 'done' : ''}">${dn}/${k.ids.size}</span></div>${has ? ul(k, keyp) : ''}</li>`;
+    }).join('') + '</ul>';
+  }
+  $('#tree').innerHTML = `<ul><li><div class="node ${filt.reason ? '' : 'on'}" data-k=""><span class="tw"></span><span class="nm">All changes</span>
+    <span class="ct ${done(root.ids) === root.ids.size ? 'done' : ''}">${done(root.ids)}/${root.ids.size}</span></div></li></ul>` + ul(root, '');
+  $('#tree').querySelectorAll('.node').forEach(el => el.onclick = e => {
+    const t = e.target.closest('[data-t]');
+    if (t && t.dataset.t){ closed[t.dataset.t] = !closed[t.dataset.t]; saveUi(); renderTree(); return; }
+    filt.reason = el.dataset.k; render();
+  });
+}
+function renderList(){
+  const list = visible(), c = current();
+  $('#bulkhint').textContent = list.length === V().slides.length ? `For all ${list.length} slides:` : `For the ${list.length} slides in this filter:`;
+  $('#list').innerHTML = list.length ? list.map(s => `<li data-id="${s.id}" class="${c && c.id === s.id ? 'on' : ''}">
+      <span class="st">${ICON[status(s)] || ICON['']}${revNoNote(s) ? '<span class="st-w" title="revise without a note: write one">!</span>' : hasNote(s) ? '<span class="st-n" title="has a note">&#9998;</span>' : ''}</span>
+      <span class="id">${s.id}</span><span class="lc" title="${esc(locLine(s))}">${esc(shortLoc(s))}</span>
+      <span class="pg">${s.pages.length ? 'p.' + s.pages[0] : ''}</span></li>`).join('')
+    : '<li class="empty">No slides match this filter.</li>';
+  $('#list').querySelectorAll('li[data-id]').forEach(li => li.onclick = () => { cur[V().id] = li.dataset.id; $('#side').classList.remove('open'); render(true); });
+  const on = $('#list li.on'); if (on) on.scrollIntoView({block: 'nearest'});
+}
+function figureBody(s){
+  const b = s.before, a = s.after;
+  const img = (x, alt) => x ? `<img src="data:image/jpeg;base64,${x}" alt="${alt}">` : `<div class="missing">${alt === 'before' ? 'No earlier version (new file)' : 'Deleted in this change'}</div>`;
+  const mode = (b && a) ? cmpMode : 'sbs';
+  const tabs = `<div class="cmp-tabs"><div class="seg">${[['sbs', 'Side by side'], ['slider', 'Slider'], ['tog', 'Toggle'], ['dif', 'Difference']].map(([k, n]) =>
+      `<button data-m="${k}" class="${mode === k ? 'on' : ''}" ${(b && a) || k === 'sbs' ? '' : 'disabled'}>${n}</button>`).join('')}</div>
+      <span class="file">${esc(s.file)} · ${esc(s.status)}</span></div>`;
+  let body;
+  if (mode === 'slider') body = `<div class="slider" id="sl"><img src="data:image/jpeg;base64,${a}" alt="after"><div class="over" id="slo"><img src="data:image/jpeg;base64,${b}" alt="before"></div>
+      <div class="handle" id="slh"></div><span class="tag" style="left:8px">BEFORE</span><span class="tag" style="right:8px">AFTER</span></div>`;
+  else if (mode === 'tog'){ const f = flip[s.id]; body = `<div class="tog" id="tog" title="Click or press T to switch">${img(f ? b : a, f ? 'before' : 'after')}<span class="tag ${f ? 'before' : 'after'}">${f ? 'BEFORE' : 'AFTER'}</span></div>`; }
+  else if (mode === 'dif') body = `<div class="dif" id="dif"><canvas id="difc" aria-label="difference of before and after"></canvas></div>
+      <div class="difbar"><span class="difnum" id="difstat">Computing the difference…</span>
+      <label title="Show the new image faintly under the differences, to see where they are"><input type="checkbox" id="difctx" ${difCtx ? 'checked' : ''}> faint image for context</label><label id="difalignbox" style="display:none" title="The two images have different sizes: how to lay them over each other">align
+      <select id="difalign">${[['natural', 'as rendered, top-left'], ['width', 'same width'], ['height', 'same height']].map(([k, n]) => `<option value="${k}" ${difAlign === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>`;
+  else body = `<div class="sbs"><figure><figcaption>Before</figcaption>${img(b, 'before')}</figure><figure><figcaption>After</figcaption>${img(a, 'after')}</figure></div>`;
+  return tabs + body + (s.note ? `<div class="fignote">${esc(s.note)}</div>` : '');
+}
+// ------------------------------------------------------------------ difference view
+// Both images are drawn top-left on a white canvas of the same size (when their sizes differ: as rendered, or the
+// earlier one scaled to the new one's width or height, as chosen), and each pixel shows |after - before| per channel: black where nothing changed,
+// a change in black ink on white shows white, a colour change shows its "difference" colour. JPEG noise below a
+// threshold is dropped, the rest is boosted so that faint changes still read as bright, and thin strokes are
+// thickened (a max filter) so that they survive the downscaling to the page width. The changed region is framed.
+const loadImg = b64 => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'data:image/jpeg;base64,' + b64; });
+let difJob = 0;
+async function drawDiff(s){
+  const job = ++difJob, cv = $('#difc'), info = $('#difstat');
+  if (!cv) return;
+  let A, B;
+  try { [B, A] = await Promise.all([loadImg(s.before), loadImg(s.after)]); } catch(e){ info.textContent = 'Could not load the images.'; return; }
+  if (job !== difJob || !document.body.contains(cv)) return;            // another slide or mode since
+  // sizes: the new image as rendered; the old one as rendered too (default), or scaled to the new one's width or height
+  const aw = A.naturalWidth, ah = A.naturalHeight, sameSize = B.naturalWidth === aw && B.naturalHeight === ah;
+  const f = sameSize || difAlign === 'natural' ? 1 : difAlign === 'width' ? aw / B.naturalWidth : ah / B.naturalHeight;
+  const bw = Math.round(B.naturalWidth * f), bh = Math.round(B.naturalHeight * f);
+  const W = Math.max(aw, bw), H = Math.max(ah, bh);
+  const layer = (img, w, h) => { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.drawImage(img, 0, 0, w, h); return x.getImageData(0, 0, W, H).data; };
+  $('#difalignbox').style.display = sameSize ? 'none' : '';
+  let pa, pb;
+  try { pa = layer(A, aw, ah); pb = layer(B, bw, bh); }
+  catch(e){                                                               // canvas unavailable: CSS difference blend
+    $('#dif').innerHTML = `<div class="blend"><img src="data:image/jpeg;base64,${s.before}" alt="before"><img src="data:image/jpeg;base64,${s.after}" alt="after"></div>`;
+    info.textContent = 'Difference blend (no pixel statistics in this browser).'; return;
+  }
+  const N = W * H, out = new Uint8ClampedArray(N * 4);
+  const THR = 28;                       // per-channel difference below this is JPEG noise
+  let changed = 0, x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let p = 0, q = 0; p < N; p++, q += 4){
+    const dr = Math.abs(pa[q] - pb[q]), dg = Math.abs(pa[q + 1] - pb[q + 1]), db = Math.abs(pa[q + 2] - pb[q + 2]);
+    const m = Math.max(dr, dg, db);
+    if (m < THR) continue;
+    changed++;
+    const x = p % W, y = (p - x) / W;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    const k = Math.min(255 / m, 4);     // boost faint changes (x4 at most, so the strongest stay strongest), hue kept
+    out[q] = dr * k; out[q + 1] = dg * k; out[q + 2] = db * k; out[q + 3] = 255;
+  }
+  // thicken: separable max filter over the output, radius about one displayed pixel
+  const shown = cv.parentElement.clientWidth || W, r = Math.min(4, Math.max(1, Math.round(W / shown)));
+  if (changed){
+    const tmp = new Uint8ClampedArray(out.length);
+    const pass = (src, dst, horiz) => {
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++){
+        let br = 0, bg = 0, bb = 0, ba = 0;
+        for (let d = -r; d <= r; d++){
+          const xx = horiz ? x + d : x, yy = horiz ? y : y + d;
+          if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+          const q = 4 * (yy * W + xx);
+          if (src[q + 3] && src[q] + src[q + 1] + src[q + 2] > br + bg + bb){ br = src[q]; bg = src[q + 1]; bb = src[q + 2]; ba = 255; }
+        }
+        const q = 4 * (y * W + x); dst[q] = br; dst[q + 1] = bg; dst[q + 2] = bb; dst[q + 3] = ba;
+      }
+    };
+    pass(out, tmp, true); pass(tmp, out, false);
+  }
+  cv.width = W; cv.height = H;
+  const cx = cv.getContext('2d');
+  cx.fillStyle = '#000'; cx.fillRect(0, 0, W, H);
+  if (difCtx){ cx.globalAlpha = 0.16; cx.drawImage(A, 0, 0, aw, ah); cx.globalAlpha = 1; }
+  const tc = document.createElement('canvas'); tc.width = W; tc.height = H;
+  tc.getContext('2d').putImageData(new ImageData(out, W, H), 0, 0);
+  cx.drawImage(tc, 0, 0);
+  if (changed){
+    const pad = Math.round(6 * W / shown);
+    cx.strokeStyle = '#ffd400'; cx.lineWidth = Math.max(2, Math.round(1.5 * W / shown)); cx.setLineDash([6 * W / shown, 4 * W / shown]);
+    cx.strokeRect(Math.max(0, x0 - pad) + .5, Math.max(0, y0 - pad) + .5, Math.min(W - 1, x1 + pad) - Math.max(0, x0 - pad), Math.min(H - 1, y1 + pad) - Math.max(0, y0 - pad));
+  }
+  const pct = 100 * changed / N;
+  info.innerHTML = (changed ? `<b>${pct < 0.1 ? '&lt; 0.1' : pct.toFixed(pct < 10 ? 1 : 0)}%</b> of the pixels changed (framed in yellow)` : '<b>No visible difference</b> (below the JPEG noise threshold)') +
+    (sameSize ? '' : ` · <span class="warnsz">sizes differ (before ${B.naturalWidth}&times;${B.naturalHeight}, after ${aw}&times;${ah}): overlaid top-left${f !== 1 ? ', before scaled to the ' + difAlign : ''}; a shifted layout shows up as changed</span>`);
+}
+function wireFigure(s){
+  document.querySelectorAll('.cmp-tabs [data-m]').forEach(b => b.onclick = () => { cmpMode = b.dataset.m; save(); renderSlide(); });
+  if ($('#difc')){
+    drawDiff(s);
+    $('#difctx').onchange = e => { difCtx = e.target.checked; e.target.blur(); saveUi(); drawDiff(s); };
+    $('#difalign').onchange = e => { difAlign = e.target.value; e.target.blur(); saveUi(); drawDiff(s); };
+  }
+  const tog = $('#tog'); if (tog) tog.onclick = () => { flip[s.id] = !flip[s.id]; renderSlide(); };
+  const sl = $('#sl'); if (!sl) return;
+  const setX = f => { f = Math.max(0, Math.min(1, f)); $('#slo').style.clipPath = `inset(0 ${100 - 100 * f}% 0 0)`; $('#slh').style.left = (100 * f) + '%'; };
+  setX(.5);
+  let drag = false;
+  const at = e => { const r = sl.getBoundingClientRect(); setX((e.clientX - r.left) / r.width); };
+  sl.addEventListener('pointerdown', e => { drag = true; sl.setPointerCapture(e.pointerId); at(e); });
+  sl.addEventListener('pointermove', e => { if (drag) at(e); });
+  sl.addEventListener('pointerup', () => drag = false);
+}
+function renderSlide(){
+  const s = current(), list = visible();
+  if (pendingRev && (pendingView !== V().id || !s || s.id !== pendingRev)) clearPending();
+  const stage = $('#stage');
+  if (!s){
+    stage.innerHTML = `<div class="slide"><div class="body empty">${V().slides.length ? 'No slides match this filter.' : 'No changes in this view.'}</div></div>`;
+    $('#pos').textContent = ''; $('#note').value = ''; grow(); $('#note').disabled = true; revButtons(); return;
+  }
+  $('#note').disabled = false;
+  const d = status(s);
+  const reasons = s.reasons.map(r => `<div class="reason"><span class="path ${r.path[0] === OTHER ? 'other' : ''}">${r.path.map(esc).join(' › ')}</span>${r.summary ? `<span class="why">${esc(r.summary)}</span>` : ''}</div>`).join('');
+  const crumbs = (s.loc.length ? s.loc : [s.pages.length ? 'Front matter' : 'Figure file not placed in the thesis']).map(x => `<span>${esc(x)}</span>`).join('<span class="sep">›</span>');
+  let body;
+  if (s.kind === 'figure') body = figureBody(s);
+  else body = s.parts.map((p, i) => `<div class="crop"><div class="cap"><span>Page ${p.page}${s.parts.length > 1 ? (i ? ' (continued)' : '') : ''}</span>${i === 0 ? '<span class="legend"><span class="b">blue: added</span><span class="rd">red: removed</span></span>' : ''}</div>
+        <img src="data:image/jpeg;base64,${p.img}" alt="page ${p.page}"></div>`).join('');
+  stage.innerHTML = `<article class="slide"><div class="slide-head"><div class="crumbs">${crumbs}</div>
+      <div class="meta"><span class="sid">${s.id}</span>${s.float ? `<span class="badge ${s.kind === 'figure' ? 'fig' : ''}">${esc(s.float)}</span>` : ''}
+      ${s.kind === 'figure' ? `<span class="badge fst">figure file ${esc(s.status)}</span>` : ''}<span class="pages">${pagesText(s.pages)}</span>
+      ${pendingRev === s.id ? `<span class="decision ${pendingMode}">${DECISION[pendingMode]}: waiting for a note</span>` : d ? `<span class="decision ${d}">${DECISION[d]}${isRev(d) && !hasNote(s) ? ' · note missing' : ''}</span>` : ''}</div>
+      <div class="reasons">${reasons}</div></div><div class="body">${body}</div></article>`;
+  if (s.kind === 'figure') wireFigure(s);
+  const i = list.findIndex(x => x.id === s.id);
+  $('#pos').textContent = `${i + 1} / ${list.length}`;
+  $('#acc').classList.toggle('on', d === 'a'); $('#rej').classList.toggle('on', d === 'r'); revButtons();
+  if (document.activeElement !== $('#note')){ $('#note').value = st().n[s.id] || ''; grow(); }
+  const need = pendingRev === s.id || revNoNote(s), n = $('#note');
+  n.classList.toggle('need', need);
+  if (!need) n.placeholder = NOTE_PH;
+  else if (pendingRev !== s.id) n.placeholder = 'Marked ' + REVNAME[d].toLowerCase() + ': write what should change (required)';
+}
+function render(scrollTop){
+  // leaving a slide whose revise waits for a note: final if the note has text by now, dropped otherwise
+  if (pendingRev && (pendingView !== V().id || !current() || current().id !== pendingRev)){
+    const id = pendingRev, vs = S[pendingView], mode = pendingMode;
+    clearPending();
+    if (vs && (vs.n[id] || '').trim() && !vs.d[id]){
+      const keep = vi; vi = D.views.findIndex(x => x.id === pendingView);
+      apply([{id, d: mode}], LABEL[mode] + id);
+      if (vi !== keep) finishDue = false;      // that view's prompt is not for this one
+      vi = keep; saveUi();
+      toast(id + ' marked ' + REVNAME[mode].toLowerCase() + ' with your note');
+    }
+  }
+  renderViews(); renderProgress(); renderStatusChips(); renderTree(); renderList(); renderSlide();
+  if (scrollTop) $('#stage').scrollTop = 0;
+  pdfSync();
+  if (finishDue){ finishDue = false; donePrompt(); }
+}
+
+// ------------------------------------------------------------------ "all reviewed": offer to finish
+function donePrompt(){
+  const v = V(), sl = v.slides, c = k => sl.filter(s => status(s) === k).length;
+  const rest = D.views.filter(x => x.id !== v.id && x.slides.some(s => !S[x.id].d[s.id]));
+  const bad = sl.filter(revNoNote).length;
+  const one = D.views.length < 2 ? '' : ` of “${esc(v.label)}”`;
+  $('#donesheet').innerHTML = `<button class="icon-btn x" data-close title="Keep reviewing (Esc)">&times;</button>
+    <div class="big-ic">&#10003;</div>
+    <h2 id="donettl">All ${sl.length} slide${sl.length > 1 ? 's' : ''}${one} reviewed</h2>
+    <div class="mini"><span class="st-a"><b>${c('a')}</b> accepted</span><span class="st-v"><b>${c('v')}</b> accept + revise</span>
+      <span class="st-rw"><b>${c('w')}</b> reject + revise</span><span class="st-r"><b>${c('r')}</b> rejected</span><span class="st-n"><b>${sl.filter(hasNote).length}</b> with a note</span></div>
+    ${bad ? `<div class="warn bad">${bad} revise${bad > 1 ? 's have' : ' has'} no note yet: the summary will ask for ${bad > 1 ? 'them' : 'it'}.</div>` : ''}
+    <button class="btn primary big" id="donego">Finish review &rarr;</button>
+    <div class="row" style="justify-content:center">${rest.map(x => `<button class="btn" data-goview="${esc(x.id)}">Review “${esc(x.label)}” (${x.slides.filter(s => !S[x.id].d[s.id]).length} left)</button>`).join('')}
+      <button class="btn" data-close>Keep reviewing</button></div>
+    <div class="also">You can change any decision before or after finishing; <b>Finish review</b> (top right) is always there.</div>`;
+  const ov = $('#doneov'), close = () => ov.classList.remove('on');
+  ov.querySelectorAll('[data-close]').forEach(b => b.onclick = close);
+  ov.querySelectorAll('[data-goview]').forEach(b => b.onclick = () => {
+    close(); vi = D.views.findIndex(x => x.id === b.dataset.goview); filt.reason = ''; save();
+    const s = V().slides.find(x => !st().d[x.id]); if (s) cur[V().id] = s.id; render(true);
+  });
+  $('#donego').onclick = () => { close(); finishScreen(); };
+  ov.classList.add('on');
+  setTimeout(() => $('#donego').focus(), 30);
+}
+
+// ------------------------------------------------------------------ the latexdiff PDF of the view
+// The page embeds, for each view, the latexdiff PDF (<script id="pdf-VIEW">, base64): the whole PDF (its images
+// downsampled, or those of the pages without slides at low resolution, if needed to fit), or as a last resort only
+// the pages that hold a slide; v.sub_pages lists the thesis page of each embedded page, v.psz their sizes, and
+// v.diff_pages the pages with slides. "Open in PDF" opens it from a blob URL in a new tab at the slide's page
+// (#page=N, and #view=FitH,top where the place on the page is known: Chrome, Firefox and Edge honour both). The
+// panel beside the slides shows it with pdf.js (fetched from cdn.jsdelivr.net only when the panel is first opened),
+// rendering only the pages near the visible ones, scrolled to each slide's change and framed; page numbers shown are
+// always the thesis's. The panel scrolls by itself only when the slide changes, on "Return to diff", and (keeping
+// the place the reader scrolled to) when its width changes. Only when a view's PDF was too large to embed does the
+// panel fall back to the full PDF: next to the page when served over http(s), else the downloaded file.
+const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';
+const P = {on: false, lib: null, docs: {}, failed: {}, built: '', pages: [], target: null, last: '', io: null, width: 0, emb: {}, away: false};
+function embedded(v){                        // {bytes, url, idx: Map(thesis page -> subset index)} or null
+  if (v.id in P.emb) return P.emb[v.id];
+  const el = document.getElementById('pdf-' + v.id);
+  let e = null;
+  if (el && v.sub_pages && v.sub_pages.length){
+    try {
+      const bin = atob(el.textContent.replace(/\s+/g, '')), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      e = {bytes, url: URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'})),
+           idx: new Map(v.sub_pages.map((p, i) => [p, i])), full: v.sub_pages.length === v.pages};
+    } catch(err){ e = null; }
+  }
+  return P.emb[v.id] = e;
+}
+const hasEmb = v => !!(document.getElementById('pdf-' + v.id) && v.sub_pages && v.sub_pages.length);
+function pidx(d, page){ return d && d.idx ? (d.idx.has(page) ? d.idx.get(page) : -1) : page - 1; }   // thesis page -> panel index
+function pgNo(d, i){ return d && d.orig ? d.orig[i] : i + 1; }                                        // panel index -> thesis page
+function target(s){
+  if (!s) return null;
+  if (s.kind === 'figure') return s.at ? {page: s.at.page, bands: [], y: s.at.y, ph: s.at.ph, fig: true} : s.pages.length ? {page: s.pages[0], bands: []} : null;
+  const p = s.parts && s.parts[0];
+  return p ? {page: p.page, y: p.y, ph: p.ph, bands: s.parts.filter(x => x.y != null).map(x => ({page: x.page, y0: x.y, y1: x.y1}))} : null;
+}
+function pdfFragment(t, idx){                // idx: the subset's page map, when the PDF is the embedded subset
+  if (!t) return '';
+  const page = idx ? (idx.has(t.page) ? idx.get(t.page) + 1 : 1) : t.page;
+  if (!t.ph || t.y == null) return '#page=' + page;
+  const top = Math.round(Math.min(t.ph, t.ph - t.y + (t.fig ? 280 : 40)));   // PDF points from the bottom; a figure sits above its caption
+  return '#page=' + page + '&view=FitH,' + top;
+}
+function pdfLink(){
+  const a = $('#pdflink'), v = V(), s = current(), t = target(s), at = s && s.pages.length ? ' at p. ' + s.pages[0] : '';
+  if (hasEmb(v)){                            // decoded on the first click (or hover), not on page load
+    const e = P.emb[v.id];
+    a.style.display = '';
+    a.href = e ? e.url + pdfFragment(t, e.idx) : '#';
+    a.title = v.sub_pages.length === v.pages ? `Open the latexdiff PDF${at} (new tab; all ${v.pages} pages, embedded in this page)`
+      : `Open the pages with changes of the latexdiff PDF${at} (new tab; ${v.sub_pages.length} of ${v.pages} pages, numbered 1–${v.sub_pages.length} by the viewer)`;
+    return;
+  }
+  const d = P.docs[v.id], base = (d && d.blob) || v.pdf_url;
+  a.style.display = base ? '' : 'none';
+  a.href = base ? base + pdfFragment(t, d && d.idx) : '#';
+  a.title = 'Open the latexdiff PDF of this view' + at + ' (new tab)' +
+            (d && d.blob ? '' : '; GitHub may download it instead of showing it, and then the page is not kept');
+}
+['mouseenter', 'focus', 'mousedown', 'click'].forEach(ev => $('#pdflink').addEventListener(ev, () => {
+  const v = V();
+  if (hasEmb(v) && !P.emb[v.id]){ embedded(v); pdfLink(); }   // the browser follows the href as it is once the click handlers ran
+}));
+async function pdfLib(){
+  if (!P.lib){
+    P.lib = import(PDFJS + 'pdf.min.mjs').then(m => { m.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.mjs'; return m; });
+    P.lib.catch(() => { P.lib = null; });
+  }
+  return P.lib;
+}
+async function pdfOpen(vid, src){            // src: {file}, {url} or {emb} (the embedded subset)
+  const lib = await pdfLib();
+  const v = D.views.find(x => x.id === vid);
+  const doc = await lib.getDocument(src.file ? {data: new Uint8Array(await src.file.arrayBuffer())} :
+                                    src.emb ? {data: src.emb.bytes.slice()} : {url: src.url}).promise;   // pdf.js takes the buffer: give it a copy
+  // page sizes: from the page data when embedded (no need to load 200 pages up front), else from pdf.js
+  const sizes = src.emb && v.psz && v.psz.length === doc.numPages ? v.psz.map(([w, h]) => ({w, h}))
+    : await Promise.all(Array.from({length: doc.numPages}, (_, i) => doc.getPage(i + 1).then(p => { const z = p.getViewport({scale: 1}); return {w: z.width, h: z.height}; })));
+  const old = P.docs[vid];
+  if (old){ if (old.blob && old.blob.startsWith('blob:') && !old.idx) URL.revokeObjectURL(old.blob); old.doc.destroy(); }
+  const chg = new Set(v.diff_pages || []);
+  P.docs[vid] = src.emb ? {doc, sizes, name: v.pdf_name || 'latexdiff PDF', blob: src.emb.url, idx: src.emb.idx, orig: v.sub_pages, full: src.emb.full,
+                           lo: /low resolution/.test(v.sub_how || ''), chg}
+                        : {doc, sizes, chg, name: src.file ? src.file.name : src.url.split('/').pop(), blob: src.file ? URL.createObjectURL(src.file) : src.url};
+  if (!src.emb && v && v.pages && v.pages !== doc.numPages) toast(`${P.docs[vid].name} has ${doc.numPages} pages, the diff of “${v.label}” ${v.pages}: is it the right PDF?`);
+  if (vid === V().id) P.built = '';
+}
+// next to the page (served over http(s) only: browsers do not let a file:// page read other files)
+async function pdfNextTo(v){
+  if (P.docs[v.id] || P.failed[v.id] || !/^https?:$/.test(location.protocol) || !v.pdf_name) return false;
+  try {
+    const r = await fetch(v.pdf_name, {method: 'HEAD'});
+    if (!r.ok) throw 0;
+    await pdfOpen(v.id, {url: new URL(v.pdf_name, location.href).href});
+    return true;
+  } catch(e){ P.failed[v.id] = 1; return false; }
+}
+async function pdfFiles(files){
+  files = [...files].filter(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf');
+  if (!files.length) return;
+  showPdf(true); pdfMsg('Opening ' + esc(files.map(f => f.name).join(', ')) + '…'); P.built = 'opening';
+  try {
+    for (const f of files){
+      const v = D.views.find(x => x.pdf_name === f.name) || (files.length === 1 ? V() : null);
+      if (v) await pdfOpen(v.id, {file: f});
+    }
+  } catch(e){ pdfMsg(`Could not open the PDF (${esc(e && e.message || e)}).` + pickBtn()); P.built = 'msg:' + V().id; $('#pdfpick').onclick = () => $('#pdffile').click(); return; }
+  P.built = ''; P.last = ''; pdfSync(); pdfLink();
+}
+const pickBtn = () => `<br><button class="btn primary" id="pdfpick">Choose the PDF…</button>`;
+function pdfMsg(html){ if (P.io) P.io.disconnect(); $('#pdfs').innerHTML = `<div class="msg">${html}</div>`; P.pages = []; P.target = null; $('#pdfret').classList.remove('on'); $('#pdfpg').textContent = ''; }
+function showPdf(on){
+  P.on = on; document.body.classList.toggle('pdfon', on);
+  ui.pdfon = on ? 1 : 0; saveUi();
+  if (on){ P.last = ''; if (P.built.startsWith('msg:')) P.built = ''; pdfSync(); }
+}
+async function pdfSync(){
+  if (!P.on) return;
+  const v = V(), d = P.docs[v.id];
+  $('#pdfnm').textContent = d ? d.name + (d.idx && !d.full ? ` · the ${d.orig.length} pages with changes` : '') : v.pdf_name || 'latexdiff PDF';
+  $('#pdfnm').title = !d || !d.idx ? '' : d.full ? `The whole latexdiff PDF (${v.pages} pages; ${d.chg.size} with changes, their numbers in blue), embedded in this page` +
+      (d.lo ? '; the figures of the pages without changes at low resolution, to keep this page small' : v.sub_how && /dpi/.test(v.sub_how) ? `; ${v.sub_how.replace(/^whole PDF, /, '')}` : '')
+    : `Only the pages that hold a slide (${d.orig.length} of ${v.pages}), embedded in this page; page numbers are the thesis's`;
+  if (!d){
+    const tag = 'msg:' + v.id;
+    if (P.built === tag || P.built === 'opening') return;
+    const emb = hasEmb(v);
+    pdfMsg(emb ? 'Opening the PDF…' : 'Looking for ' + esc(v.pdf_name || 'the PDF') + '…');
+    P.built = tag;
+    try { await pdfLib(); }
+    catch(e){ if (P.built === tag) pdfMsg('Could not load the PDF viewer (pdf.js, from cdn.jsdelivr.net): offline? <b>Open in PDF</b> still opens the PDF in a new tab.'); return; }
+    if (emb){
+      try { await pdfOpen(v.id, {emb: embedded(v)}); }
+      catch(e){ if (P.built === tag) pdfMsg(`Could not open the embedded PDF (${esc(e && e.message || e)}).`); return; }
+      if (P.built === tag || P.built === '') { P.built = ''; return pdfSync(); }
+      return;
+    }
+    if (await pdfNextTo(v)){ P.built = ''; return pdfSync(); }
+    if (P.built !== tag || P.docs[v.id]) return;
+    pdfMsg(`This panel shows the latexdiff PDF of “${esc(v.label)}”, <b>${esc(v.pdf_name || 'the diff PDF')}</b>, beside the slides and scrolled to each change.
+      Download it from the build-report comment of the PR (${v.pdf_url ? `<a href="${esc(v.pdf_url)}" target="_blank" rel="noopener">this view's PDF &#8599;</a>` : 'latexdiff link'}),
+      then choose it here or drop it on the page (both PDFs at once is fine).` + pickBtn());
+    $('#pdfpick').onclick = () => $('#pdffile').click();
+    return;
+  }
+  if (P.built !== v.id){ pdfLayout(v.id); pdfLink(); }
+  const s = current(), k = v.id + ':' + (s ? s.id : '');
+  if (k !== P.last){ P.last = k; pdfMark(target(s)); pdfGo(true); }
+}
+function pdfLayout(vid){
+  const d = P.docs[vid], box = $('#pdfs');
+  if (P.io) P.io.disconnect();
+  P.pages.forEach(pg => pg.task && pg.task.cancel());
+  box.innerHTML = '';
+  const w = P.width = Math.max(200, box.clientWidth - 24);
+  P.pages = d.sizes.map((z, i) => {
+    const no = pgNo(d, i), prev = i ? pgNo(d, i - 1) : 0;
+    if (d.orig && no > prev + 1){            // pages without changes are not embedded: say so between the pages
+      const g = document.createElement('div'); g.className = 'gap';
+      g.textContent = no === prev + 2 ? `p. ${prev + 1} has no changes` : `pp. ${prev + 1}–${no - 1}: no changes`;
+      box.appendChild(g);
+    }
+    const el = document.createElement('div');
+    el.className = 'pg' + (d.chg.has(no) ? ' chg' : d.lo ? ' lo' : ''); el.dataset.i = i;
+    el.style.width = w + 'px'; el.style.height = Math.round(z.h * w / z.w) + 'px';
+    el.innerHTML = `<span class="no" title="${d.chg.has(no) ? 'page with changes' : ''}">${no}</span>`;
+    box.appendChild(el);
+    return {el, sc: w / z.w, task: null};
+  });
+  P.io = new IntersectionObserver(es => es.forEach(e => {
+    const pg = P.pages[+e.target.dataset.i];
+    if (e.isIntersecting) pdfDraw(vid, +e.target.dataset.i);
+    else if (pg && pg.canvas){ if (pg.task) pg.task.cancel(); pg.canvas.remove(); pg.canvas = pg.task = null; }
+  }), {root: box, rootMargin: '900px 0px'});
+  P.pages.forEach(pg => P.io.observe(pg.el));
+  P.built = vid; P.last = ''; P.away = false; P.anchor = null;
+}
+function pdfDraw(vid, i){
+  const pg = P.pages[i], d = P.docs[vid];
+  if (!pg || pg.canvas || !d) return;
+  const c = pg.canvas = document.createElement('canvas'), dpr = Math.min(2, window.devicePixelRatio || 1);
+  pg.el.insertBefore(c, pg.el.firstChild);
+  d.doc.getPage(i + 1).then(page => {
+    if (pg.canvas !== c) return;
+    const vp = page.getViewport({scale: pg.sc * dpr});
+    c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+    pg.task = page.render({canvasContext: c.getContext('2d'), viewport: vp});
+    pg.task.promise.catch(() => {}).then(() => { if (pg.canvas === c) pg.task = null; });
+  });
+}
+function pdfMark(t){
+  $('#pdfs').querySelectorAll('.hl').forEach(h => h.remove());
+  P.target = null;
+  const d = P.docs[P.built];
+  if (!t || !P.pages[pidx(d, t.page)]) return;
+  const pad = 5;
+  t.bands.forEach(b => {
+    const pg = P.pages[pidx(d, b.page)]; if (!pg) return;
+    const h = document.createElement('div'); h.className = 'hl';
+    h.style.top = (b.y0 * pg.sc - pad) + 'px'; h.style.height = ((b.y1 - b.y0) * pg.sc + 2 * pad) + 'px';
+    pg.el.appendChild(h);
+  });
+  P.target = t;
+}
+function pdfTop(){                          // scroll position that shows the change: about a third down the panel
+  const t = P.target, box = $('#pdfs');
+  if (!t) return null;
+  const pg = P.pages[pidx(P.docs[P.built], t.page)];
+  if (!pg) return null;
+  const y = pg.el.offsetTop + (t.y != null ? t.y * pg.sc : 0) - (t.y == null ? 10 : t.fig ? 0.75 * box.clientHeight : 0.3 * box.clientHeight);
+  return Math.max(0, Math.min(box.scrollHeight - box.clientHeight, Math.round(y)));
+}
+// The only places that scroll the panel by itself: pdfGo (a new slide, or Return to diff) and the relayout after a
+// substantial change of the panel's width (which keeps the place the reader scrolled to). Rendering a page never
+// changes its box (its size is set before), so it cannot move the view.
+function pdfGo(auto){
+  const box = $('#pdfs'), y = pdfTop();
+  if (y == null) return;
+  P.away = false;
+  box.scrollTo({top: y, behavior: auto && Math.abs(box.scrollTop - y) > 2.5 * box.clientHeight ? 'auto' : 'smooth'});
+  $('#pdfret').classList.remove('on');
+}
+function pdfAt(){                            // the page at the middle of the panel, and how far down it
+  const box = $('#pdfs'), mid = box.scrollTop + box.clientHeight / 2;
+  let i = P.pages.findIndex(pg => pg.el.offsetTop + pg.el.offsetHeight > mid);
+  if (i < 0) i = P.pages.length - 1;
+  const el = P.pages[i].el;
+  return {i, f: (mid - el.offsetTop) / Math.max(1, el.offsetHeight)};
+}
+$('#pdfs').addEventListener('scroll', () => {
+  const box = $('#pdfs'), y = pdfTop();
+  const away = y != null && Math.abs(box.scrollTop - y) > 0.3 * box.clientHeight;
+  P.away = away;
+  $('#pdfret').classList.toggle('on', away);
+  if (P.pages.length){
+    P.anchor = pdfAt();                      // where the reader is, for a relayout after a resize
+    const j = P.anchor.i, d = P.docs[P.built], no = pgNo(d, j);
+    $('#pdfpg').textContent = d && d.orig && !d.full ? `p. ${no} (${j + 1} of ${P.pages.length} with changes)`
+      : `p. ${no} / ${P.pages.length}${d && d.chg && d.chg.has(no) ? ' · changes' : ''}`;
+  }
+}, {passive: true});
+new ResizeObserver(() => {                   // only a real change of the width (not of the height, nor the scrollbar)
+  const box = $('#pdfs');
+  if (!P.on || !P.pages.length || !box.clientWidth || Math.abs(box.clientWidth - 24 - P.width) < 24) return;
+  clearTimeout(P.rt);
+  P.rt = setTimeout(() => {
+    if (!P.pages.length || Math.abs(box.clientWidth - 24 - P.width) < 24) return;
+    const away = P.away, at = away ? P.anchor || pdfAt() : null, vid = P.built;
+    pdfLayout(vid); pdfMark(target(current())); P.last = V().id + ':' + (current() ? current().id : '');
+    if (at && P.pages[at.i]){ const el = P.pages[at.i].el; box.scrollTop = el.offsetTop + at.f * el.offsetHeight - box.clientHeight / 2; P.away = true; $('#pdfret').classList.add('on'); }
+    else { const y = pdfTop(); if (y != null) box.scrollTop = y; }
+  }, 200);
+}).observe($('#pdfs'));
+$('#pdfpane').onclick = () => showPdf(!P.on);
+$('#pdfclose').onclick = () => showPdf(false);
+$('#pdfret').onclick = () => pdfGo(false);
+$('#pdffile').onchange = e => { pdfFiles(e.target.files); e.target.value = ''; };
+document.addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')){ e.preventDefault(); document.body.classList.add('dragpdf'); } });
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dragpdf'); });
+document.addEventListener('drop', e => { document.body.classList.remove('dragpdf'); if (e.dataTransfer && e.dataTransfer.files.length){ e.preventDefault(); pdfFiles(e.dataTransfer.files); } });
+
+// ------------------------------------------------------------------ note editing
+let noteStart = null;
+$('#note').addEventListener('focus', () => { const s = current(); noteStart = s ? {id: s.id, v: st().n[s.id] || ''} : null; });
+$('#note').addEventListener('input', () => {        // live save, one undo step per editing session
+  const s = current(); if (!s || !noteStart) return;
+  const v = $('#note').value;
+  if (v.trim()) st().n[s.id] = v; else delete st().n[s.id];
+  save(); renderList(); renderStatusChips(); grow();
+  if (isRev(status(s))) $('#note').classList.toggle('need', !v.trim());
+});
+// the note grows with its text (like a chat box), up to about a third of the window, then scrolls
+function grow(){
+  const n = $('#note'), max = Math.max(90, Math.min(320, Math.round(innerHeight * 0.32)));
+  const keep = n.scrollTop;
+  n.style.transition = 'none'; n.style.height = '0px';
+  const want = n.scrollHeight + (n.offsetHeight - n.clientHeight);      // content + borders
+  n.style.height = Math.max(38, Math.min(max, want)) + 'px';
+  n.style.overflowY = want > max ? 'auto' : 'hidden';
+  n.scrollTop = keep; void n.offsetHeight; n.style.transition = '';
+}
+addEventListener('resize', () => grow());
+$('#note').addEventListener('blur', () => {
+  if (noteStart){
+    const now = S[V().id].n[noteStart.id] || '';
+    if (now !== noteStart.v){
+      history.push({view: V().id, changes: [{id: noteStart.id, d: st().d[noteStart.id] || '', n: noteStart.v}], label: 'note on ' + noteStart.id});
+      renderProgress();
+    }
+    const s = current();
+    if (s && s.id === noteStart.id && isRev(status(s))) renderSlide();   // the "note missing" badge
+    noteStart = null;
+  }
+});
+
+// ------------------------------------------------------------------ finish
+function shortLocMd(s){ return (s.float ? s.float + ' · ' : '') + (s.loc.length ? s.loc.map(x => x.replace(/^(Chapter|Appendix) (\w+): .*/, (m, a, b) => (a === 'Chapter' ? 'Ch. ' : 'App. ') + b)).join(' › ') : s.kind === 'figure' ? s.file : 'Front matter'); }
+function summaryOf(v){
+  const s = S[v.id], sl = v.slides;
+  const a = sl.filter(x => s.d[x.id] === 'a'), r = sl.filter(x => s.d[x.id] === 'r'), u = sl.filter(x => !s.d[x.id]);
+  const rv = sl.filter(x => s.d[x.id] === 'v'), rw = sl.filter(x => s.d[x.id] === 'w');
+  const n = sl.filter(x => (s.n[x.id] || '').trim());
+  const bad = rv.concat(rw).filter(x => !(s.n[x.id] || '').trim());      // revise without a note: Confirm refuses
+  return {v, a, rv, rw, r, u, n, s, bad, any: a.length + rv.length + rw.length + r.length + n.length > 0};
+}
+function finishScreen(){
+  const sums = D.views.map(summaryOf);
+  const sheet = $('#finsheet');
+  const item = (x, s) => `<li data-v="${x.v}" data-id="${x.sl.id}"><b>${x.sl.id}</b> · ${esc(shortLocMd(x.sl))} · ${pagesText(x.sl.pages)}${(s.n[x.sl.id] || '').trim() ? `<div class="q">${esc(s.n[x.sl.id])}</div>` : ''}</li>`;
+  sheet.innerHTML = `<h2>Finish review</h2><p class="sub">Everything you decided, view by view. Click an item to go back to its slide.</p>` +
+    sums.map(m => `<h4>${esc(m.v.label)}${m.v.base ? ` · <span style="text-transform:none">${esc(m.v.base.slice(0, 7))} → ${esc(m.v.head.slice(0, 7))}</span>` : ''}</h4>
+      <div class="stats"><div class="stat a"><b>${m.a.length}</b><span>accepted</span></div><div class="stat v"><b>${m.rv.length}</b><span>accept + revise</span></div>
+      <div class="stat w"><b>${m.rw.length}</b><span>reject + revise</span></div><div class="stat r"><b>${m.r.length}</b><span>rejected</span></div>
+      <div class="stat n"><b>${m.n.length}</b><span>with a note</span></div><div class="stat"><b>${m.u.length}</b><span>not reviewed</span></div></div>
+      ${m.bad.length ? `<div class="warn bad"><b>${m.bad.length} slide${m.bad.length > 1 ? 's are' : ' is'} marked revise without a note</b>: write what should change (click to go there) before confirming.</div>
+        <ul class="items">${m.bad.map(sl => item({v: m.v.id, sl}, m.s)).join('')}</ul>` : ''}
+      ${m.u.length && (m.a.length || m.rv.length || m.rw.length || m.r.length) ? `<div class="warn">${m.u.length} slide${m.u.length > 1 ? 's are' : ' is'} not reviewed yet in this view; they are listed as such in the summary.</div>` : ''}
+      ${m.r.length ? `<h4>Rejected</h4><ul class="items">${m.r.map(sl => item({v: m.v.id, sl}, m.s)).join('')}</ul>` : ''}
+      ${m.rw.filter(sl => !m.bad.includes(sl)).length ? `<h4>Rejected, to be redone (reject and revise)</h4><ul class="items">${m.rw.filter(sl => !m.bad.includes(sl)).map(sl => item({v: m.v.id, sl}, m.s)).join('')}</ul>` : ''}
+      ${m.rv.filter(sl => !m.bad.includes(sl)).length ? `<h4>Accepted with revisions (accept but revise)</h4><ul class="items">${m.rv.filter(sl => !m.bad.includes(sl)).map(sl => item({v: m.v.id, sl}, m.s)).join('')}</ul>` : ''}
+      ${m.n.filter(sl => !'rvw'.includes(m.s.d[sl.id] || '-')).length ? `<h4>Notes on other changes</h4><ul class="items">${m.n.filter(sl => !'rvw'.includes(m.s.d[sl.id] || '-')).map(sl => item({v: m.v.id, sl}, m.s)).join('')}</ul>` : ''}`).join('') +
+    `<div class="row"><button class="btn primary" id="confirm">Confirm and make the summary</button><button class="btn" data-close>Back to the slides</button></div><div id="mdbox"></div>`;
+  sheet.querySelectorAll('.items li').forEach(li => li.onclick = () => {
+    vi = D.views.findIndex(v => v.id === li.dataset.v); cur[li.dataset.v] = li.dataset.id; filt = {reason: '', status: 'all', q: ''}; $('#q').value = '';
+    $('#finov').classList.remove('on'); render(true);
+  });
+  $('#confirm').onclick = () => {
+    const bad = sums.reduce((k, m) => k + m.bad.length, 0);
+    if (bad){
+      $('#mdbox').innerHTML = `<div class="warn bad">Not confirmed: ${bad} slide${bad > 1 ? 's are' : ' is'} marked <b>accept but revise</b> or <b>reject and revise</b> without a note (listed above). Write a note on each, or change its decision.</div>`;
+      $('#mdbox').scrollIntoView({block: 'nearest', behavior: 'smooth'});
+      return;
+    }
+    const texts = {gh: markdown(sums), txt: plainText(sums)};
+    let fmt = 'txt';                         // plain text is the default; the review workflow reads both formats
+    const prUrl = D.pr ? `https://github.com/${D.slug}/pull/${D.pr}` : '';
+    $('#mdbox').innerHTML = `<h4>Review summary</h4>
+      <div class="sumtabs"><div class="seg" id="fmt"><button data-f="txt" class="on">Plain text</button><button data-f="gh">For GitHub comment</button></div></div>
+      <textarea class="md" id="md" readonly></textarea>
+      <div class="row"><button class="btn primary" id="copy">Copy summary</button>${prUrl ? `<a class="btn" href="${esc(prUrl)}#new_comment_form" target="_blank" rel="noopener">Open PR #${esc(D.pr)} &#8599;</a>` : ''}</div>
+      <div class="explain" id="fmtexp"></div>`;
+    const EXPLAIN = {
+      gh: `<b>Paste this as a comment on the pull request</b> — that is how your choices reach the next commit:
+      the rejected changes are reverted (or, for <i>reject and revise</i>, redone as their notes say), the ones accepted with revisions are reworked as their notes say, and each other note is acted on. The first line marks the comment as a slide review,
+      and the JSON at the end lets the review workflow label the PR <i>review: accepted</i> (everything accepted, no notes) or
+      <i>review: changes requested</i>.`,
+      txt: `<b>Paste this as a comment on the pull request</b> (it is plain text, so it can also be sent elsewhere) — that is how your choices reach the next commit:
+      the rejected changes are reverted (or, for <i>reject and revise</i>, redone as their notes say), the ones accepted with revisions are reworked as their notes say, and each other note is acted on.
+      The last line, <code>slide-review decisions v1: …</code>, holds the decisions in short (one letter per slide: a accepted, v accept but revise, w reject and revise, r rejected,
+      . not reviewed; then the slides with a note) for the review workflow, which labels the PR <i>review: accepted</i> (everything accepted, no notes) or
+      <i>review: changes requested</i>: keep that line as it is. <i>For GitHub comment</i> gives the same as formatted Markdown.`};
+    const showFmt = f => {
+      fmt = f; $('#md').value = texts[f]; $('#fmtexp').innerHTML = EXPLAIN[f];
+      $('#fmt').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.f === f));
+      $('#copy').textContent = f === 'gh' ? 'Copy Markdown' : 'Copy summary';
+    };
+    $('#fmt').querySelectorAll('button').forEach(b => b.onclick = () => showFmt(b.dataset.f));
+    showFmt('txt');
+    $('#copy').onclick = () => {
+      const t = texts[fmt], done = () => toast('Summary copied: paste it as a PR comment');
+      const fallback = () => { $('#md').select(); document.execCommand('copy'); done(); };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(done, fallback);
+      else fallback();
+    };
+    $('#md').scrollIntoView({block: 'nearest', behavior: 'smooth'});
+  };
+  sheet.querySelectorAll('[data-close]').forEach(b => b.onclick = () => $('#finov').classList.remove('on'));
+  $('#finov').classList.add('on');
+}
+function markdown(sums){
+  const clean = t => String(t).replace(/```/g, "'''").trim();
+  const used = sums.filter(m => m.any);
+  const views = used.length ? used : [sums[vi]];
+  const out = ['<!-- slide-review -->', `### Slide review of \`${(D.sha || '').slice(0, 7)}\``, ''];
+  views.forEach(m => {
+    out.push(`**${m.v.label}**${m.v.base ? ` (\`${m.v.base.slice(0, 7)}..${m.v.head.slice(0, 7)}\`)` : ''}: ${m.v.slides.length} slides — ` +
+      `${m.a.length} accepted, ${m.rv.length} accepted with revisions, ${m.rw.length} rejected and to be redone, ${m.r.length} rejected, ${m.u.length} not reviewed, ${m.n.length} with a note.`, '');
+    const group = (head, list) => {
+      if (!list.length) return;
+      out.push(head);
+      list.forEach(sl => {
+        out.push(`- **${sl.id}** · ${shortLocMd(sl)} · ${pagesText(sl.pages) || sl.file} · _${sl.reasons.map(r => r.path.join(' › ')).join('; ')}_`);
+        if ((m.s.n[sl.id] || '').trim()) clean(m.s.n[sl.id]).split('\n').forEach(l => out.push('  > ' + l));
+      });
+      out.push('');
+    };
+    group('**Rejected**', m.r);
+    group('**Rejected, to be redone** (reject and revise: drop this version, redo it as the note says)', m.rw);
+    group('**Accepted with revisions** (accept but revise: keep the change, rework it as the note says)', m.rv);
+    const notes = m.n.filter(sl => !['r', 'v', 'w'].includes(m.s.d[sl.id]));
+    if (notes.length){
+      out.push('**Notes** (on changes not rejected or revised)');
+      notes.forEach(sl => {
+        out.push(`- **${sl.id}** (${m.s.d[sl.id] === 'a' ? 'accepted' : 'not reviewed'}) · ${shortLocMd(sl)} · ${pagesText(sl.pages) || sl.file}`);
+        clean(m.s.n[sl.id]).split('\n').forEach(l => out.push('  > ' + l));
+      });
+      out.push('');
+    }
+  });
+  const json = {v: 1, pr: D.pr ? +D.pr : null, sha: D.sha, views: {}};
+  views.forEach(m => {
+    const notes = {}; m.n.forEach(sl => notes[sl.id] = clean(m.s.n[sl.id]));
+    json.views[m.v.id] = {base: m.v.base, head: m.v.head, n: m.v.slides.length,
+      d: m.v.slides.map(sl => m.s.d[sl.id] || '.').join(''), notes};
+  });
+  out.push('<details><summary>Decisions (JSON, read by the review workflow; one letter per slide: a accepted, v accept but revise, w reject and revise, r rejected, . not reviewed)</summary>', '',
+           '```json', JSON.stringify(json), '```', '', '</details>');
+  return out.join('\n');
+}
+// The decisions in one line, for the review workflow (.github/workflows/review.yml), at the end of the plain text:
+//   slide-review decisions v1: pr=84 sha=<full sha> main=aav.rw prev=aa notes=M003,P001
+// one key per view (its id) with one letter per slide (a accepted, v accept but revise, w reject and revise, r rejected,
+// . not reviewed), and the
+// ids of the slides with a note (notes=- for none). Slide ids carry their view's prefix, so they are unique.
+function decisionsLine(views){
+  const notes = views.flatMap(m => m.n.map(sl => sl.id));
+  return 'slide-review decisions v1: ' + [D.pr ? 'pr=' + D.pr : '', 'sha=' + (D.sha || '-'),
+    ...views.map(m => m.v.id + '=' + m.v.slides.map(sl => m.s.d[sl.id] || '.').join('')),
+    'notes=' + (notes.join(',') || '-')].filter(Boolean).join(' ');
+}
+// The same content as plain text (no markdown, no hidden marker), ending with the decisions line.
+function plainText(sums){
+  const used = sums.filter(m => m.any);
+  const views = used.length ? used : [sums[vi]];
+  const note = t => String(t).trim().split('\n').map(l => '    ' + l.trim()).filter(l => l.trim());
+  const reasons = sl => [...new Set(sl.reasons.map(r => r.path.join(' › ')))].join('; ');
+  const where = sl => shortLocMd(sl) + ', ' + (pagesText(sl.pages) || sl.file);
+  const title = `Slide review of ${(D.sha || '').slice(0, 7)}` + (D.pr ? ` (PR #${D.pr})` : '');
+  const out = [title, '='.repeat(title.length), ''];
+  views.forEach(m => {
+    out.push(`${m.v.label}${m.v.base ? ` (${m.v.base.slice(0, 7)}..${m.v.head.slice(0, 7)})` : ''}: ${m.v.slides.length} slides`,
+             `  ${m.a.length} accepted, ${m.rv.length} accepted with revisions, ${m.rw.length} rejected and to be redone, ${m.r.length} rejected, ${m.u.length} not reviewed, ${m.n.length} with a note`, '');
+    const group = (head, list, extra) => {
+      if (!list.length) return;
+      out.push(head + ':');
+      list.forEach(sl => {
+        out.push(`  ${sl.id}${extra ? extra(sl) : ''}  ${where(sl)}`, `    Reason: ${reasons(sl)}`);
+        if ((m.s.n[sl.id] || '').trim()) out.push('    Note:', ...note(m.s.n[sl.id]).map(l => '  ' + l));
+      });
+      out.push('');
+    };
+    group('Rejected', m.r);
+    group('Rejected, to be redone (reject and revise: drop this version, redo it as the note says)', m.rw);
+    group('Accepted with revisions (accept but revise: keep the change, rework it as the note says)', m.rv);
+    group('Notes on changes not rejected or revised', m.n.filter(sl => !['r', 'v', 'w'].includes(m.s.d[sl.id])),
+          sl => ` (${m.s.d[sl.id] === 'a' ? 'accepted' : 'not reviewed'})`);
+  });
+  while (out.length && !out[out.length - 1]) out.pop();
+  out.push('', decisionsLine(views));
+  return out.join('\n') + '\n';
+}
+
+// ------------------------------------------------------------------ misc wiring
+let tt = null;
+function toast(t){ const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 1800); }
+$('#title').textContent = D.title;
+$('#subtitle').textContent = (D.pr ? 'PR #' + D.pr + ' · ' : '') + (D.sha ? D.sha.slice(0, 7) + ' · ' : '') + 'built ' + D.built;
+$('#acc').onclick = () => decide('a');
+$('#rev').onclick = () => decide(pendingRev && current() && pendingRev === current().id ? pendingMode : lastRev);
+$('#revdd').onclick = e => revMenu(e.currentTarget, m => decide(m));
+$('#rej').onclick = () => decide('r');
+$('#prev').onclick = () => go(-1);
+$('#next').onclick = () => go(1);
+$('#undo').onclick = undo;
+$('#accAll').onclick = () => bulk('a');
+$('#revAll').onclick = () => bulk(lastRev);
+$('#revAllDd').onclick = e => revMenu(e.currentTarget, m => bulk(m));
+$('#rejAll').onclick = () => bulk('r');
+$('#clrAll').onclick = () => bulk('');
+$('#finish').onclick = finishScreen;
+$('#help').onclick = () => $('#helpov').classList.add('on');
+$('#menu').onclick = () => $('#side').classList.toggle('open');
+$('#helpov [data-close]').onclick = () => $('#helpov').classList.remove('on');
+document.querySelectorAll('.ov').forEach(o => o.addEventListener('click', e => { if (e.target === o) o.classList.remove('on'); }));
+$('#q').addEventListener('input', e => { filt.q = e.target.value; render(); });
+// Clicking a button of the page (not of the overlays) does not leave the focus on it, so that a later Enter means
+// "accept and next" instead of pressing that button again; a note being edited is blurred first, which saves it.
+document.addEventListener('mousedown', e => {
+  const b = e.target.closest('button, a.btn');
+  if (!b || b.closest('.ov, .menu')) return;
+  e.preventDefault();
+  const a = document.activeElement;
+  if (a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT')) a.blur();
+});
+// Enter: accept the slide and go to the next; a slide already decided (accepted, revise or rejected) only goes to the
+// next. A revise waiting for its note is confirmed by Enter once the note has text.
+function enterKey(){
+  const s = current(); if (!s) return;
+  if (pendingRev === s.id){
+    if (!hasNote(s)){ const n = $('#note'); n.classList.remove('shake'); void n.offsetWidth; n.classList.add('shake'); n.focus(); toast('Write what should change first (Esc cancels the revise)'); return; }
+    const m = pendingMode; clearPending(); setDecision(s, m, true); return;
+  }
+  if (status(s)) go(1); else decide('a');
+}
+const isNote = el => el === $('#note');
+document.addEventListener('keydown', e => {
+  const t = e.target, typing = t && (t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || (t.tagName === 'INPUT' && t.type !== 'checkbox'));
+  if (e.key === 'Escape'){
+    if ($('#revmenu').classList.contains('on')){ closeMenu(); return; }
+    if (pendingRev){ clearPending(); renderSlide(); }
+    if (typing) t.blur(); document.querySelectorAll('.ov.on').forEach(o => o.classList.remove('on')); $('#side').classList.remove('open'); return;
+  }
+  if ($('#revmenu').classList.contains('on')) return;     // the menu's own keys (its buttons take Enter)
+  const ov = document.querySelector('.ov.on');
+  // Enter (no modifier) in the note or on the page; Shift+Enter in the note is a new line (the default)
+  if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && !e.isComposing && !ov){
+    if (isNote(t)){ e.preventDefault(); t.blur(); enterKey(); return; }
+    if (!typing && !(t && t.closest && t.closest('button, a, select, summary, [contenteditable]'))){ e.preventDefault(); enterKey(); return; }
+    return;                              // a focused button or link (keyboard users): its own default action only
+  }
+  // Alt+Up/Down (or Alt+J/K) move between slides from inside the note, keeping the note open
+  if (isNote(t) && e.altKey && !ov && (e.key === 'ArrowDown' || e.key === 'ArrowUp')){
+    e.preventDefault(); t.blur(); go(e.key === 'ArrowDown' ? 1 : -1); $('#note').focus(); return;
+  }
+  if (typing || e.altKey || e.metaKey) return;
+  if (e.ctrlKey){ if (e.key === 'z'){ e.preventDefault(); undo(); } return; }
+  if (document.querySelector('.ov.on')) return;
+  const k = e.key;
+  if (e.shiftKey && (k === 'ArrowUp' || k === 'ArrowDown')) return;      // leave Shift+arrows to the browser
+  if (k === 'ArrowDown' || k === 'ArrowRight' || k === 'j' || k === 'J'){ e.preventDefault(); go(1); }
+  else if (k === 'ArrowUp' || k === 'ArrowLeft' || k === 'k' || k === 'K'){ e.preventDefault(); go(-1); }
+  else if (k === 'a' || k === 'A') decide('a');
+  else if (k === 'v' || k === 'V'){ e.preventDefault(); decide(e.shiftKey ? otherRev(lastRev) : lastRev); }
+  else if (k === 'r' || k === 'R') decide('r');
+  else if (k === 'c' || k === 'C'){ const s = current(); if (pendingRev){ clearPending(); renderSlide(); } if (s && status(s)){ apply([{id: s.id, d: ''}], 'clear ' + s.id); render(); } }
+  else if (k === 'n' || k === 'N'){ e.preventDefault(); $('#note').focus(); }
+  else if (k === 'u' || k === 'U') undo();
+  else if (k === 'd' || k === 'D'){ const s = current(); if (s && s.kind === 'figure' && s.before && s.after){ cmpMode = cmpMode === 'dif' ? 'sbs' : 'dif'; save(); renderSlide(); } }
+  else if (k === 't' || k === 'T'){ const s = current(); if (s && s.kind === 'figure'){ if (cmpMode !== 'tog'){ cmpMode = 'tog'; save(); } else flip[s.id] = !flip[s.id]; renderSlide(); } }
+  else if (k === '/'){ e.preventDefault(); $('#q').focus(); }
+  else if ((k === 'p' || k === 'P') && innerWidth > 920) showPdf(!P.on);
+  else if ((k === 'g' || k === 'G') && P.on) pdfGo(false);
+  else if (k === '?') $('#helpov').classList.add('on');
+});
+// start at the first slide not yet reviewed
+revButtons();
+D.views.forEach(v => { const s = v.slides.find(x => !S[v.id].d[x.id]) || v.slides[0]; if (s) cur[v.id] = s.id; });
+render(true);
+if (ui.pdfon && innerWidth > 920){
+  if (hasEmb(V())) showPdf(true);
+  else if (/^https?:$/.test(location.protocol)) pdfNextTo(V()).then(ok => { if (ok) showPdf(true); });
+}
+if (!ui.seen){ $('#helpov').classList.add('on'); ui.seen = 1; saveUi(); }
+})();
+</script>
+</body>
+</html>
