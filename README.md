@@ -25,7 +25,7 @@ You never need to type a git command. Everything below is clicking in Overleaf a
 | `bibliography.bib` | All references, in one file |
 | `.github/` | The automation. Leave it alone (and don't delete it in Overleaf) |
 
-**See an example first:** [pull request #1](../../pull/1) is a worked example (two commits of
+**See an example first:** [pull request #1 in the template](https://github.com/julianiacoponi/UCL-thesis/pull/1) is a worked example (two commits of
 made-up supervisor corrections to Chapters 1 and 2) with the comment the automation posts. Copies of
 what it links to, which don't expire:
 [the latexdiff PDF](docs/example/latexdiff-example.pdf),
