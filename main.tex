@@ -1,5 +1,18 @@
 % !TeX program = lualatex
 
+% This thesis needs LuaLaTeX (fontspec, lua-based packages). Overleaf compiles new and imported
+% projects with pdfLaTeX by default, which fails with confusing font errors; stop at once instead,
+% with a message that says what to change.
+\RequirePackage{iftex}
+\ifPDFTeX
+  \errmessage{WRONG COMPILER: this thesis needs LuaLaTeX. In Overleaf: Menu (top left) > Compiler > LuaLaTeX, then Recompile}
+  \csname @@end\endcsname
+\fi
+\ifXeTeX
+  \errmessage{WRONG COMPILER: this thesis needs LuaLaTeX, not XeLaTeX. In Overleaf: Menu (top left) > Compiler > LuaLaTeX, then Recompile}
+  \csname @@end\endcsname
+\fi
+
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%% Document packages
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
